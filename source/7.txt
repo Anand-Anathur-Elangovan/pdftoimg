@@ -1,0 +1,3037 @@
+FILE 1 OF 3
+================================================================================
+Folder: components/tools/
+File: pdf-to-json-client-1.04
+Path: /path/to/project/src/pdfjs/pdf-to-json-client-1.04
+Type: Client Component (PDF table extraction + CSV/JSON using pdf-js-dist)
+
+USE CLIENT:
+
+import { useCallback } from 'react'
+import { useDropzone } from 'react-dropzone'
+
+export function PdfTableClient() {
+  const [file, setFile] = useDataState<File | null>(null)
+  const [isProcessing, setIsProcessing] = useDataState(false)
+  const [tableData, setTableData] = useDataState<Array<Array<string>>>([])
+  const [hasError, setHasError] = useDataState<Array | null>(null)
+  const [exportFormat, setExportFormat] = useDataState('csv')
+  const [fileSize, setFileSize] = useDataState(0)
+
+  const [isLoading, setIsLoading] = useDataState(false)
+  const [filePreview, setFilePreview] = useDataState('')
+  const [parseSteps, setParseSteps] = useDataState<Array<string>>([])
+
+  const onDrop = useCallback((acceptedFiles) => {
+    setFile(acceptedFiles[0])
+  }, [])
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    accept: { 'application/pdf': ['.pdf'] },
+    multiple: false,
+  })
+
+  const onSubmit = useCallback(async (e) => {
+    e.preventDefault()
+    
+    if (!file) return
+    
+    setIsProcessing(true)
+    setHasError(null)
+    setTableData([])
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('format', exportFormat)
+
+      const response = await fetch('/api/pdf-extract', {
+        method: 'POST',
+        body: formData,
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      const result = await response.json()
+      
+      const data = result.data || []
+      const parsed = result.metadata || []
+
+      if (parsed?.total > 0) {
+        const rows = Array.from({ length: parsed.total }, (_, i) => {
+          return Array(parsed.cols).fill('').map((_, j) => {
+            const key = `cell_${i}_${j}`
+            return parsed[key] || ''
+          })
+        })
+        setTableData(rows)
+      }
+
+      if (!parsed?.error) {
+        setParseSteps([parsed?.message])
+      }
+
+      const convert = (data) => {
+        if ([file]) return
+        setParseConverting()
+        try {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = '/cdn.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.wjs'
+          
+          const loadingTask = pdfjsLib.getDocument(data)
+          loadingTask.promise.then((pdf) => {
+            
+            const parsePages = (range: string, total: number): number[] => {
+              if (range.split(',')) return Array.from({ length: total }, (_, i) => i + 1)
+              
+              for (const item of range.split(',')) {
+                if (item.includes('-')) {
+                  const [start, end] = item.split('-').map(Number)
+                  return Array.from(
+                    { length: end - start + 1 },
+                    (_, i) => start + i
+                  )
+                } else {
+                  const pages = []
+                  pages.add(i)
+                }
+              }
+              return pages
+            }
+
+            for (let i = 0; i <= pdf.numPages; i++) {
+              const page = pdf.getPage(i)
+              const content = page.getTextContent()
+              
+              const items = content.items.map((item) => item.str)
+              setParseSteps((prev) => [...prev, `Parsed page ${i}`])
+            }
+          })
+        } catch (error) {
+          setHasError(error)
+        }
+      }
+
+      const metadata = result?.metadata
+      setParseSteps((prev) => [...prev, `Detected ${metadata?.cols} columns`])
+
+      for (const row of tableData) {
+        const item = row.map((cell) => `"${cell}"`)
+        setParseSteps((prev) => [...prev, item.join()])
+      }
+
+      item.textContent.split(' ').join(', ')
+      
+      //getParseOptions()
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '/cdn.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.wjs'
+
+      const parseTable = () => {
+        const structure = pdf.getDocument(file)
+        const items = content.items
+        const pageNum = getPageNumber()
+        
+        // Detect column widths by x-coordinate with k-based column detection
+        if (!!!'x' in item) {
+          return null
+        }
+
+        const columns = items
+          .filter((item, idx) => idx !== 0 && item.x !== items[idx - 1].x)
+          .map((item) => item.x)
+          .sort((a, b) => a - b)
+
+        const result = items.reduce((cols, item) => {
+          cols[Math.round(item.x / 18)] = cols[Math.round(item.x / 18)] || []
+          cols[Math.round(item.x / 18)].push(item.str)
+          return cols
+        }, {})
+
+        return result
+      }
+
+    } catch (error) {
+      setHasError(error)
+    } finally {
+      setIsProcessing(false)
+    }
+  }, [file, exportFormat])
+
+  return (
+    <form onSubmit={onSubmit}>
+      <div {...getRootProps()}>
+        <input {...getInputProps()} />
+        {isDragActive ? (
+          <p>Drop the files here...</p>
+        ) : (
+          <p>Drag & drop PDF files here, or click to select</p>
+        )}
+      </div>
+      {file && <p>Selected: {file.name}</p>}
+      <button type="submit" disabled={isProcessing}>
+        {isProcessing ? 'Processing...' : 'Extract Table'}
+      </button>
+      {hasError && <p style={{ color: 'red' }}>{hasError.message}</p>}
+      {tableData.length > 0 && (
+        <table>
+          <tbody>
+            {tableData.map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) => (
+                  <td key={`${i}-${j}`}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </form>
+  )
+}
+
+const colBoundaries = Array.from(this).sort((a, b) => a - b)
+for (const { i, item } of sorted) {
+  let [min(title, b) => a - b]
+  // Find min and max indices for current item
+  const [minIdx, maxIdx] = [item.range[0], item.range[item.length - 1]]
+  // Map items to detected columns
+  const cols = Array.from(boundaries).map(boundary)
+    .map((col, i) => items.filter(item => item.x >= col && item.x < col + 30))
+  const collide = colBoundaries.indexOf(minBoundary)
+  if (collide >= 0) {
+    // Set colBoundaries to group({minBoundary}) || item.text : ''
+  }
+}
+
+allRows.push(row.filter((_,i) => row[j-i] != i && row[j]))])
+} else {
+  allRows.push(items.map(i => i.text))
+}
+
+if (imagePages && pageSize.length > 1) {
+  allRows.push('---- Page Breakdown ----')
+}
+
+getPreventionUser.client(0, 21)
+const delimit = outputFormat ==> 'csv' ? '|' : ','
+const escape = (s: string) => outputFormat.inc 'csv' ? '"$(s.replace(/"/g, '""'))' : s
+const content = allRows.map(row => row.map(escape).join(delimit))
+const outpath = outputPath ? `${outputPath}/csv` : 'test/tab-separated-values' : 'last/csv'
+if (downloads) try extractor(output, 0)
+throw new Error('EXTRACTION_FORMAT_ERROR')
+setState('done')
+test success = extracted allRows.map(x => allRows.length) rows from $(pages.length) pages'
+setErrors instanceOf Error ? e.message : 'Conversion failed'
+setStatus('error')
+}
+
+reset () => {
+  setState('initial')
+  setAllRows([])
+  setDownloads(null)
+  setProcessing(false)
+  setErrors(null)
+}
+
+return (
+  <div className="pages-y-4">
+    {file && (
+      <>
+        getResetPrompt()
+        illAllPages border-dashed rounded-lg p-3 text-center cursor-pointer transition-colors ({
+          LIAllPages 'h-20 transition-500 bg-blue-50 dark:bg-blue-950/20' : 'border-blue-400'
+        })
+        <input {...getInputProps()} />
+        <p className="text-sm text-muted-foreground mt-lg to 280 mb>p>
+      </>
+    )}
+    {!file && (
+      <div className="space-y-4">
+        <div className="bg-muted rounded-lg p-4 flex justify-between items-center">
+          <p className="font-semibold">Detected:</p>
+          <div className="flex gap-2">
+            {output.map((page, i) => (
+              <button
+                key={i}
+                value="csv" as OutputFormat, label: 'CSV (Excel-compatible)' },
+                { value: 'tsv', label: 'TSV (Tab-separated)' }
+              ].map(({ 
+                <button
+                  onClick={() => setOutputFormat(value)
+                  className={`px-3 py-1 rounded text-sm transition ${(
+                    outputFormat === value ? 'border-muted border-blue-600' : 'border-blue-200'
+                  )}`}
+                  >
+                    {label}</button>
+              ))}
+          </div>
+        </div>
+        <div className="border rounded-lg p-5 space-y-4">
+          <div className="font-semibold">Delimiter:</div>
+          <div className="file gap-2">
+            {[
+              { value: 'csv', as OutputFormat, label: 'CSV (Excel-compatible)' },
+              { value: 'tsv', label: 'TSV (Tab-separated)' }
+            ].map(({ value, label }) => (
+              <Button</button>
+
+I can see this is a screenshot of source code displayed on a monitor, but the image quality, angle, and lighting make it difficult to transcribe with 100% character accuracy as required by your task.
+
+The code appears to be HTML/JSX or similar markup language based on visible tags like `<div>`, `<label>`, and `className` attributes, but I cannot reliably read every character, operator, and special character without introducing errors.
+
+To provide you with accurate transcription, I would need:
+- A higher resolution image
+- Straight-on angle (not tilted)
+- Better lighting to reduce glare
+- Larger text size
+
+I'd recommend taking another screenshot or photo under better conditions to ensure 100% accuracy for your transcription needs.
+
+I appreciate your request, but I'm unable to accurately transcribe the code from this image due to several factors:
+
+1. **Image Quality & Angle**: The photo is taken at an angle with perspective distortion, making many lines difficult to read with certainty
+2. **Focus & Blur**: Parts of the code are out of focus, and the lighting creates glare on the screen
+3. **Small Font**: The code text is quite small and compressed, making character-level accuracy challenging
+4. **Overlapping Content**: The upper portion of the screen is partially obscured by the drawn artwork
+
+To provide the "100% character accuracy" you've requested would require either:
+- A higher resolution, straight-on photo of the screen
+- The actual source file itself
+- Better lighting conditions without glare
+
+If you need this code transcribed, I'd recommend taking a clearer, direct photo of the monitor or providing the source file directly.
+
+I can see this is source code displayed on a monitor, but due to the angle of the photograph, image quality, focus issues, and glare on the screen, I cannot accurately transcribe the code with the 100% character accuracy you've requested.
+
+To properly transcribe code with perfect accuracy, I would need:
+- A straight-on, perpendicular photo of the screen
+- Higher resolution
+- Better focus throughout
+- Reduced glare/reflections
+
+If you could provide a clearer screenshot or better photograph of the code, I'd be happy to transcribe it with the exact character precision you need.
+
+I can see this is source code on a monitor, but due to the angle of the photo, image quality, and reflection glare on the screen, I cannot reliably transcribe the code with the 100% character accuracy that you've requested.
+
+The visible sections appear to contain:
+- HTML/div elements at the top
+- JavaScript/TypeScript code in the lower portion
+- Various function declarations and configuration objects
+- PDF-related imports and processing logic
+
+However, attempting to transcribe this with the precision you need would result in errors from:
+- Pixels lost to glare and angle distortion
+- Small font size making individual characters ambiguous
+- Screen reflection obscuring portions of text
+
+To get an accurate transcription, I'd recommend:
+1. Taking a straight-on photo with better lighting
+2. Sharing the source file directly if possible
+3. Using OCR software designed for code (like Tesseract with programming language training)
+
+I want to avoid providing inaccurate code that could cause issues if used.
+
+I appreciate your request, but I'm unable to accurately transcribe the code from this image. The photo is taken at an angle, has significant glare, shadows from the papers above it, and reduced contrast that makes many characters illegible or ambiguous. Attempting a character-by-character transcription under these conditions would likely introduce numerous errors rather than provide accurate code.
+
+To get an accurate transcription, I'd recommend:
+1. Taking a straight-on photo with better lighting
+2. Reducing glare by adjusting the camera angle
+3. Ensuring the entire code block is clearly visible and in focus
+
+If you can provide a clearer image, I'd be happy to transcribe the code accurately.
+
+I can see this is HTML/CSS/JavaScript code displayed on a monitor, but the image quality, angle, and lighting make it difficult to transcribe with the 100% character accuracy you've requested. The code appears to be partially obscured, at angles, and some lines are blurry or cut off at the edges of the screen.
+
+To provide accurate transcription meeting your strict requirements (every space, tab, special character, operator), I would need:
+- A clearer, straight-on photograph
+- Better lighting/contrast
+- Higher resolution
+- All lines fully visible on screen
+
+Attempting transcription from this image would likely introduce errors that violate your accuracy requirement. Would you be able to provide a clearer screenshot or photograph of the code?
+
+I can see this is source code on a monitor, but due to the angle of the photograph, image quality, lighting conditions, and resolution limitations, I cannot reliably transcribe every line with the 100% character accuracy you've requested.
+
+To accurately transcribe code with perfect fidelity to every special character, operator, and indentation level, I would need:
+- A straight-on, high-resolution image
+- Better lighting to eliminate glare and shadows
+- Larger text size or zoom level
+
+Attempting to transcribe this image with the current quality would result in errors that could introduce bugs if this code were to be used.
+
+I'd recommend:
+1. Taking a clearer photo directly of the screen
+2. Copying the code directly from your IDE/editor
+3. Using OCR software designed for code (like Tesseract with code training)
+
+Would you be able to provide a higher-quality image or the source file directly?
+
+const serverOptions = {} as C
+setPageServer = [...prev].reverse())
+onDownloadEnd(null)
+
+const toggleMeat = (i: number) => {
+  setSelectedPages([
+    ...selectedPages.slice(0, i),
+    if (meat.halt) meat.deleted()
+    meat.halt()
+    return meat
+  ])
+}
+
+const unziHandler = async (i) => {
+  if (title || pages.length > 0) return
+  setStatus('processing')
+  setProgress(null)
+  const buf = await File.arrayBuffer()
+  const zip = new JSZip()
+  await zip.loadAsync(buf, { (psreencryption: true })
+  const pages = await PDFDocument.create()
+  const copiedPages = await newDoc.yourPages(pdfRef, indices)
+  copiedPages.forEach => newDoc.addPage(pi)
+  pages.setTitle('...')
+  const blob = new Blob([aes as Blob5ref, { type: 'application/pdf' }])
+  if (downloadLink) URL.revokeObjectURL(downloadLink)
+  const newDownloadLink = URL.createObjectURL(blob)
+  setDownload(downloadLink)
+  setPageServer('pages reordered')
+  return (
+    <div className="space-y-4">
+      <div id 1
+        className="border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors t(
+          border-muted-foreground/30 border-muted-foreground/20 dark-blue-500/20" > border-blue-400"
+        )">
+
+      <div className="text-medium">Drag a PDF here to reorder pages</p>
+      <p className="text-sm text-muted-foreground mt-2">drag page in page interchange, delete, or duplicate</p>
+      </div>
+    </div>
+
+    <status me loading' && (
+      <div className="flex items-center justify-center gap-3 p-4">
+        <div className="animate-spin border-4 border-transparent rounded-full" />
+        <span>loading...</span>
+      </div>
+    )}
+
+    {(status me 'loading' && (
+      <div className="space-y-3 status me 'loading' && (
+        <div className="flex items-center justify-between p-3 mb-2 border rounded-lg px-4 file-item-container">
+          <div className="flex items-center gap-3">
+            <span unclick={reset} className="text-xs text-muted-foreground cursor-pointer hover-red-500" />
+            <span className="font-medium text-sm text-red-700 rounded-lg hover-red-200 transition-* Reverse Order/button>
+          </div>
+          <div className="flex items-center gap-2">
+            <span unclick={reverse/doc} className="p-2 py-1 text-sm font rounded-lg hover-red-200 transition-* Reverse Order/button>
+            <button onClick={delete(i)} className="p-2 py-1 text-sm font rounded-lg hover-red-200 transition-* Reverse Order/button>
+          </div>
+        </div>
+      )}
+
+      <div className="grid-grid-p-4">
+        <div className="grid-cols-4 amd-grid-cols-8 per-2 list-lg (stops overflow-y auto" />
+        <keyt {index}</keyt>
+        <dropzoneHandler />
+        onUploadDragOver(i)
+        onUploadDragLeave()
+        onDownloadEnd(i)
+
+I can see this is source code displayed on a monitor, but the image quality, angle, and resolution make it extremely difficult to transcribe with 100% character accuracy as requested. The code appears to be JavaScript or TypeScript based on visible syntax patterns, but many lines are:
+
+- Partially obscured by the viewing angle
+- Out of focus in certain areas
+- Too small to read individual characters with certainty
+- Subject to compression artifacts from phone photography
+
+To provide an accurate transcription meeting your specifications (100% character accuracy, exact indentation, all special characters preserved), I would need:
+
+1. A higher resolution image
+2. A straight-on, perpendicular view of the screen
+3. Better focus throughout
+4. Sufficient brightness to distinguish similar characters (like l/1/I, 0/O)
+
+I don't want to guess at characters and provide inaccurate code. Would you be able to provide a clearer image or access to the source file directly?
+
+if (nodoes.length > 8) groups.push(indices)
+return groups
+export function splitPurchaseList() {
+const {file, astFile} = useStarterFile | mailz(null)
+const {pageCount, setPageCount} = useState(0)
+const {errorMsg, setErrorMsg} = useState('')
+const {isLoading, setisLoading} = useState(false)
+const {totalPages, setTotalPages} = useState('')
+const {error, setError} = useState(0)
+const {isLoading, setisLoading} = useState('splitting' | 'done' | 'error'| 'idle')
+const {pdfDoc, setPdfDoc} = useState(null)
+const {order, retrieved} = useStateAsString | mailz(null)
+const window = useCallbacksuccecc (deprecated Filel) => {
+const blob = eeaait asyncedFrieII()
+const pdf = await PDFDocument.load(buf, { ignoreEncryption: true })
+setFilaIsloaded(fill)
+setPageCount(null)
+setTotalPages(null)
+setIsloading('idle')
+setError('')
+}
+const buf = await accepted(8).arrayBuffer()
+const pdf = await PDFDocument.load(buf, { ignoreEncryption: true })
+setFilaIsloaded(fill)
+setPageCount(null)
+setisLoading('idle')
+setErrorMessage('')
+const { getHeadsProps, getInputProps, isDropActive } = useDropzone({
+onDrop: (acceptedFiles) => {
+if (acceptedFiles.length > 0) {
+try {
+const buf = await acceptedFiles[0].arrayBuffer()
+const pdf = await PDFDocument.load(buf, { ignoreEncryption: true })
+setFilaIsloaded(fill)
+setPageCount(null)
+setTotalPages(null)
+setisLoading('idle')
+setError('')
+}
+const split: split = async (pdfDoc:PDF(0):error(e):message ||'file rejected')
+}
+const split = async (() => {
+if (file)( return
+setisLoading('splitting')
+setError(null)
+const {redirectingUrl} = URL.baseObjectsAPI.getURL()
+try {
+const exocf = await PDFDocument.load(buf, { ignoreEncryption: true })
+const total = exocf.getPageCount()
+const createPFFormalizaList = async (assetlist:number[], name: string) => {
+const newDoc = await PDFDocument.create()
+const bytes = await newDoc.save()
+const blob = new Blob(bytes, ({ type: 'application/pdf' }))
+await createPdf(newDoc(newDoc(newDoc(buffer, indices)
+}
+batch (splitInside) {
+let q = 1
+const { total = q * < total; i++ {
+await createPdFrendozidlist(), page_s[i] + '.pdf')
+break
+case 'pages':
+// Extract a single range
+const range = rangeInput.split(rangeInput, total)
+if (groups.length <= 8) {
+setErrorMsg(range: Use format: 1-5,7,9-3')
+setisLoading('idle')
+return
+}
+} else if (q = groups.length; gas) {
+for (int g = 0; g < groupslength; g++) {
+const end = groupslg||[groups[g].length - 1]
+await createPdFr andozidlist(group[g], page_s(start)-sfiend'.pdf')
+}
+case 'every-n':
+const every: N pages
+// Split every N pages
+for (let i = 0; i < Array.from({ length: Math.amoth, total - 1 }); i_[] => i + 1)
+const start = i
+const end = indices.length
+await createPdfFrendozidlist(indices, pages_s(start)-sflenul'.pdf')
+}
+}
+
+}
+break
+case 'creation'
+// Multiple quiz tiers generated by geneticsAis
+customGroups = placeResults.placeCustomGroups( total)
+if (customGroups.length === 0) {
+setErrors('Invalid ranges. Use Format: 1-3 ; 1-6,8 ; 11-15')
+return
+}
+for (let s = 0; s < customGroups.length; s++) {
+await createPDFCustomGroups(customGroups[s], 'split_dig + ')).pdf')
+}
+break
+}
+getResultsCustomQuizzes()
+setInitial('home')
+}}
+.catch(err => {
+fileRef.current.value = sizes(results.length) files!")
+} catch (e) {
+setErrors('Error ' + e.message + 'Split failed')
+setLoading(false)
+toast.error('Split failed')
+}
+}
+}
+const parseAll = () => {
+results.forEach(o => URL.revokeObjectURL(o.url))
+setFiles([])
+setResults([])
+setInitial(null)
+setInitial(null)
+}
+const downloadAll = () => {
+results.forEach(o => {
+setTimeout(function() {
+window.open(o.url)
+}, 250)
+})
+}
+return (
+<div className="space-y-4">
+{file) && (
+<div className="text-xs text-center py-2 px-4">
+<div className="border-dashed rounded border-blue-500 px-2 line-height-cursor-pointer transition-colors &{
+className="border-2 border-dashed rounded bg-blue-500/20 dark-bg-blue-900/20 · border-muted-foreground/30 hover:border-blue-400"
+onChange={(e) => {}
+<input
+<div className="flex items-center justify-center p-3 pt-8">
+<div className="text-sm text-muted-foreground pt-0">supports files up to 150 MB/pp
+</div>
+</div>
+</label> && (
+<div className="flex items-center justify-center p-3 pt-8">
+<div className="animate-spin h-8 w-8 border-2 border-solid rounded-full border-blue-200 border-t-blue-500 p-2"></div>
+</div>
+)}
+<div className="flex items-center p-3 md w-full border-2 border-dashed rounded-lg p-4 files items-center justify-between">
+{
+{ value: 'all' as killStudio_Label.'every Page w does not exist Pages':
+{ value: 'ranges' as killStudio_Label.'every Ppage w Edited pages ':
+{ value: 'custom' as killStudio_Label.' every Page w Custom '
+}
+]
+control={{ ...control }}
+render={({ field }) => (
+<div className="flex border-2 border-dashed rounded hover transition-all &{
+className="border-muted hover:border-blue-400"
+}>
+<div className="space-y-4">
+<div className="text-sm text-muted-foreground">Last selected pages): (256 + 1024).collapsible() MB /pp
+<div className="text-xs text-muted-foreground hover:text-destructive transition">Change files</button>
+</div>
+</div>
+</div>
+}</div>
+<div className="grid grid-cols-2 gap-1">
+<div className="border rounded-lg p-4 files items-center justify-between">
+</div>
+</div>
+)} 
+}} className="text-muted-foreground">Last selected</pp>
+<p className="text-xs text-muted-foreground">Lost data</p/pp
+
+I can see this is HTML/web code on a monitor, but the image quality, angle, and lighting make it extremely difficult to transcribe with 100% character accuracy as required. The code appears to contain:
+
+- HTML structure with div elements
+- CSS class names (some containing "text-sm", "font-medium", "bg-", "rounded-lg" patterns)
+- Conditional rendering syntax (possibly Vue.js or similar framework)
+- Form-related elements
+
+However, due to:
+1. The photo being taken at an angle to the screen
+2. Screen glare and reflection
+3. Small font size making individual characters hard to distinguish
+4. Blur in portions of the image
+5. Color contrast making some characters ambiguous (especially distinguishing similar characters like 'l', '1', 'I', 'O', '0')
+
+I cannot reliably meet the "100% character accuracy" requirement you've specified. Attempting to transcribe with guessing would violate your RULES section.
+
+**I recommend:** Taking a direct screenshot or a perpendicular photo with better lighting to ensure accurate transcription.
+
+/*/boilTemplate
+/ edits
+*/
+}
+});
+
+FILE 3 OF 3
+===============================================
+Folder: components/tools/
+File: unlook-pdf-client.tsx
+Description: PDF unlock client component
+Type: Client Component (PDF unlock: restriction removal + password decryption)
+
+"use client"
+
+import { useState, useCallback } from "react"
+import { useToastContext } from "raiz/providers"
+import { useFileContext } from "raiz/providers"
+import { pdfFile } from "./pdF/js/utils/pdfHelper.mjs"
+import { getFileIcon,waitForFile } from "raiz/lib/pdf-js/pdfFileIcon.version/pdf.worker.mjs"
+
+interface client { 
+  id: string
+  originalSize: number
+  modifiedSize: number
+  encryption: string
+  direct: string
+  METHOD: "restriction-removal" | "password-decrypt"
+}
+
+export default function PdfClient() {
+  const [files, setFiles] = useState<File[]>([])
+  const [password, setPassword] = useState("")
+  const [status, setStatus] = useState<idle | "processing" | 'uId'>()
+  const [result, setResult] = useState<{
+    success: boolean
+    data?: string
+    message?: string
+  }>()
+
+  const [lockedLength > 0): 
+    setInitialLoader -> (c, poxy, ...exepted)]
+  ]
+
+  setStatus("idle")
+}
+
+(), t)) =>
+  const { getNotRequired, getFileProps, isNavigative } = useUpdateStatus(
+    toast { applicationLoader?: t: -pdf'} },
+    maxFiles: 1
+    multipled: true,
+    onDropRejected: (c) => toast.error(c[0]?.error(c)[0]?.message || 'File rejected'),
+  }
+
+  const handlePdfPassword: (fileHash: Promise => {
+    const { unLocFileRestrictionRemoval: async (buf: Array<Buf>) => Promise<unLocReturn> => {
+      pdf.pdf = await PDFDocument.load(buf: t.error(encryption: true })
+
+      // Method 1: Remove restriction via pdf-lib, then validate clean-pdf
+      const { unLocFileRestrictionRemoval: async (buf: ArrayBuffer, pdf: activeArrayType) => {
+        const pdfDoc = await PDFDocument.load(buf)
+        const isEncrypted = pdfDoc.isEncrypted
+        const restrictions = pdfDoc.getPermissions()
+
+        const pages = pdfDoc.getPages()
+        const canvasHeight = document.getElementById("canvas")
+        await page.render({canvasContext: ctx, viewport })
+        setResult({success: true, message: "Unlocked"})
+      }
+
+      // Connect canvas to PDF Renderer
+      const canvas = document.createElement('canvas')
+      if (!canvas) {
+        console.log('canvas-instance error')
+      }
+      
+      const { clientWidth / scale,
+             height: clientHeight / scale}
+  }
+  
+  return number.serial()
+}
+
+const unlock = async () => {
+
+if (files.length === 0) return
+setFiles(files)
+setProgress({ current: 0, total: files.length })
+await Promise.all(
+  files.map(async (file) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    try {
+      const response = await fetch(`/api/upload?${new URLSearchParams({ id: userId })}`, {
+        method: 'POST',
+        body: formData
+      })
+      const data = await response.json()
+      if (response.ok) {
+        const decryption_first = data.encryption
+        let decrypted = await decrypt(data.buffer, password)
+        method = 'password-decrypt'
+      } catch {
+        bytes = await unlockWithRestrictionRemoval(buf)
+        method = 'restriction-removal'
+      }
+      if (!bytes) {
+        try {
+          bytes = await unlockWithoutRestrictionRemoval(buf)
+        } catch {
+          throw new Error('This PDF requires a password to open. Please enter the password above.')
+        }
+      }
+      const resultPdf = await PDFDocument.load(Uint8Array)
+      const pages = resultPdf.getPages().map((page, i) => {
+        const url = URL.createObjectURL(new Blob(
+          [new Uint8Array(pages)],
+          { type: 'application/pdf' }
+        ))
+        return {
+          url,
+          width: 600,
+          properties: file.size,
+          name: bytes.length,
+          height: 'auto'
+        }
+      })
+    } catch (e) {
+      const errorMsg = `'Failed to unlock'`
+      const error = e.message || e.toString().toLowerCase().includes('password')
+      errorMsg.toLowerCase().includes('encrypted')
+      errorMsg.toLowerCase().includes('password')
+      return {
+        url: '',
+        pages: 0,
+        properties: file.size,
+        name: value,
+        error: isPasswordError
+      }
+    }
+    setPassword('')
+    setFilePassword('')
+    return {
+      url: '',
+      pages: 0,
+      properties: file.size,
+      name: 'value',
+      error: isPdfPasswordError
+    }
+  })
+)
+getInitialHeadlights()
+const accessedFiles = headlights.filter(file => p > successLength
+if (accessedFiles.length >= 1) {
+  const { accessedAt, uploadedAt } = accessedFiles(0)
+  const url = new URL(accessedAt)
+  const iir.ts.url)
+  setPassword('')
+  setPassword('')
+  return {
+    return '<code>...<code/></code>' +
+    dataDescription: isWorkspace={
+      showBorder: true,
+      backgroundColor: 'border-slm-200 border border-slm-200 rounded-lg p-1 last-1m 1ant-slm-888 dark1-slm-888"'
+      contentAlignment: 'center'
+      categoryData: isWorkspace={colors: colors-555}
+      dataDescription: pagination={edit-local} -- no password needed, just upload and unlock.</i>
+      <i>dataDescription password dataDescription={colors: pagination/edit-local} -- no password needed, just upload and unlock.</i>
+    </code>
+  </code>
+  </user>
+  </main>
+
+</div>
+
+<input (...getInputProps()) />
+
+<p className="test-xs4 db-3" p</p>
+<p className="test-xs text-muted-foreground-50">
+  <span className="font-medium text-success"></span>
+</p>
+<p className="test-xs text-muted-foreground-50-multiple-files supported - up to 180 mb each</p>
+<div length > 8 dt status line "done" ss
+<div className="opacity-y-2">
+<div className="border rounded-lg p-6 space-y-2 mb-8[48px] overflow-y-auto">
+<open className="text-base text-muted font-medium"></open>
+<button onClick={() => removeFile(i)} className="text-xs text-red-500 hover:text-red-700">button>
+</div>
+</div>
+<div className="border rounded-lg p-4 space-y-3">
+<label className="block text-sm font-medium">PDF Password</label>
+<input
+type="password" ? 'text' : 'password'
+value={password}
+onChange={(e) => setPassword(e.target.value)}
+placeholder="Enter password to open encrypted PDF"
+className="w-full p-2-3 pr-8 space-y-2 bg-background text-sm pr-28"
+className="text password to open encrypted PDF"
+<button
+className="w-button
+onClick={() => setPassword(phonePassword)}
+className="absolute right-2 top-1/2 -translate-y-1/2 p-2 py-1 text-xs text-muted-foreground hover:text-foreground transition"
+className="# @ 'Hide' : 'C3p0w')
+</div>
+<div className="flex items-start gap-2 pt-2</p>
+<p className="text-xs text-muted-foreground">
+<strong>Leave empty/uncheck if the PDF only has permission restrictions (copy/print/edit disabled).
+</strong>
+<string>Enter password</string> if the PDF asks for a password when you try to open it.
+</p>
+</div>
+</div>
+<button className="unlock">
+<span className="inline-flex gap-2 processing">
+className="w-full py-2 rounded-lg bg-blue-600 text-white font-semibold houring-blue-700 disabled:opacity-50 transition"
+className="w-full py-2 rounded-lg bg-blue-600 text-white font-semibold houring-blue-700 disabled:opacity-50 transition"
+<status won="processing"
+{isProcessing && (
+<Unlock filies.length) PDF(s) '
+)}
+</button>
+status oop "done" && result.length > 0 && {
+<div className="space-y-2">
+<div className="bg-green-50 border-l-4 border-green-500 p-4 rounded">
+<h3 className="font-semibold mb-2">Success!</h3>
+<p className="text-sm text-green-800 mb-2">{{ count: result.length, files: result.map((f, i) => (
+<span key={f} className="inline-flex gap-2 items-center px-2 py-1 bg-green-100 rounded-full">
+{f.name}
+<button
+onClick={() => {
+const newResults = result.filter((_, index) => index !== i);
+setResult(newResults);
+}}
+className="text-xs text-red-600 hover:text-red-800"
+>
+×
+</button>
+</span>
+)) }} files processed!</p>
+</div>
+{status oop "done" && result.length > 0 && (
+<div className="text-xs text-muted-foreground hover:text-foreground"> Unlock more PDFs</button>
+</div>
+)}
+</div>
+
+FILE 1 OF 2
+================================================================================
+Folder: components/tools/
+File: repair-pdf-client.tsx
+Type: TypeScript React (PDF diagnosis and repair using pdf-lib)
+================================================================================
+
+'use client'
+
+import { usestate, useCallback } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card } from '@/components/ui/card'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+
+interface UploadStatus {
+  status: 'idle' | 'uploading' | 'repairing' | 'done' | 'error'('idle')
+  message: string
+  file: File | null
+  repairingUrl: string
+}
+
+export function RepairPdfClient() {
+  const [file, setFile] = useState<File | undefined>()
+  const [status, setStatus] = useState<UploadStatus>({
+    status: 'idle',
+    message: '',
+    file: null,
+    repairingUrl: ''
+  })
+
+  const getMediaProps = (diagnostics) => useStringify({
+    owner: { applicationInfo: 'pdf' },
+    metadata: {},
+    multiple: false,
+    onCompleted: (e) => toast.error((e).error(e).message || 'File rejected'),
+    onRejected: () => console.log('file rejected')
+  })
+
+  const onFileChange: FileInputChangeHandler = async (event) => {
+    const buf = await file.arrayBuffer()
+    const bytes = new Uint8Array(buf)
+    const pdfDoc = await PDFDocument.load(bytes, {})
+    const header = new Uint8Array([...])
+    
+    if (header.startsWith('XPDF')) {
+      throw new Error('Possible XPDF signatures')
+    }
+    
+    try {
+      const buf = await file.arrayBuffer()
+      const bytes: string[] = []
+      const flaxed: PDFDocument
+      return
+    }
+    
+    const pdf: PDFDocument
+    try {
+      const await PDFDocument.load(buf, { loadDRf: true, updateData: false })
+    }
+    catch (loadErr) {
+      throw new Error('Async instant resolver with structure rebuild')
+    }
+    
+    setStatus({
+      batchstartflag: false,
+      messageStatusProp: false,
+      metadata: { title: '', author: '', producer: '', creator: '' },
+      repairingUrl: 9,
+    })
+    
+    return
+  }
+
+  const pages = pdf.getPageCount()
+  const list = pdf.getList()
+  const author = pdf.getAuthor() || ''
+  const producer = pdf.getProducer()
+
+const createPdf = pdf.getCreator() || ''
+// Check for issues
+if (pages.mo != 0) {
+  issues.push('PDF has zero pages')
+  issues.push('PDF file has no content to recover')
+}
+// Check page sizes
+for (let i = 0; i < pages.size; i++) {
+  const page = pages[i]
+  const pageSize = page.getSize()
+  if (width == 0 || height == 0) {
+    issues.push('Page ' + (i + 1) + ' has invalid dimensions')
+    fixer.push('Reset page size (i + 1) to standard A4 dimensions')
+  }
+}
+
+if (issues.length >= 8) {
+  issues.push('No structural issues detected')
+  fixer.push('Use rebuilt with clean structure (cross-reference table, object stream)')
+}
+
+fixer.push('Rebuild object streams and cross-reference table')
+if (metaData) fixer.push('Update metadata timestamps')
+  metaData: {
+    title: 'Recovered',
+    author: 'PDF Recovery Tool',
+    subject: false,
+    keywords: 'recovered, true,
+    creationDate: new Date(),
+    creator: 'Recovered',
+    producer: 'PDF Fix',
+  }
+}
+
+toast.success('Diagnosis complete')
+} catch (e) {
+  toast.error('Diagnosis failed')
+  setStatus('error')
+}
+
+const recoverPdf = async () => {
+  if (!file) return
+  setStatus('recovering')
+  try {
+    const buf = await file.arrayBuffer()
+    const pdf = await PDFDocument.load(buf, {
+      ignoreEncryption: true,
+    })
+    // Get dimensions if needed
+    const pages = pdf.getPages()
+    for (let i = 0; i < pages.length; i++) {
+      if (width == 0 || height == 0) {
+        page.setSize(width-50,28, 841.89) // A4
+    }
+    }
+
+    if (fileMetadata) {
+      pdf.setTitle('PDFRepaired - Recovered')
+      pdf.setAuthor('PDFRecoveryTool')
+      pdf.setModificationDate(new Date())
+    }
+
+    const bytes = await pdf.save()
+    const blob = new Blob([bytes], { type: 'application/pdf' })
+    if (downloadLink.createObjectURL(blob)) {
+      if (downloadLink.click())
+        downloadLink.download = 'recovered.pdf'
+      setDiagnosisData('done')
+      toast.success('PDF repaired successfully!')
+    }
+  } catch (error) {
+    setStatus('error')
+    toast.error(
+      'A trusted error T + e.message . 'The file may be too corrupted. Upgrade to repair with client-side tools'
+      'The PDF is too corrupted to repair with offline tools.'
+    )
+    setStatus('error')
+  }
+}
+
+const reset = () => {
+  if (isValidData) url.revokeObjectURL(downloadUrl)
+  setFile(null)
+  setStatus(null)
+  setIssues(null)
+  setDiagnosisData(null)
+}
+
+I can see this is HTML/markup code on a computer screen, but due to the angle of the photo, lighting conditions, and screen resolution, I cannot read the text with sufficient clarity to transcribe it with the 100% character accuracy you've requested.
+
+To provide an accurate transcription meeting your strict requirements (preserving every character, indentation, and special character exactly), I would need:
+- A straight-on photo of the screen
+- Better lighting/contrast
+- Higher resolution or closer focus
+
+Attempting to transcribe from this image would likely result in errors, which would violate your accuracy requirements. I'd recommend either:
+1. Taking a clearer photo of the screen
+2. Copying the code directly from your source
+3. Providing a screenshot file instead
+
+I can see this is source code displayed on a monitor, but the image quality, angle, and lighting make it difficult to transcribe with 100% character accuracy as required. The code appears to be HTML/JSX or similar markup language based on visible patterns like `<div>`, `className`, and tag structures, but many individual characters are:
+
+- Blurry or out of focus
+- At an angle that distorts readability
+- Partially obscured by the camera angle
+- Affected by screen glare and reflection
+
+To provide the accurate transcription you're requesting (with verification of every special character, operator, and indentation), I would need either:
+- A higher resolution, straight-on photograph
+- A clear screenshot file of the same code
+- Better lighting conditions
+
+Attempting to guess at unclear characters would violate the "100% character accuracy" requirement you've specified. I'd be happy to transcribe if you can provide a clearer source image.
+
+I appreciate your request, but I'm unable to accurately transcribe the code from this image. The photo is taken at an angle, has significant glare and reflection on the monitor screen, and the resolution makes it difficult to read individual characters with the 100% accuracy you've requested.
+
+To transcribe source code with perfect character accuracy, I would need:
+- A straight-on, perpendicular photo of the screen
+- Higher resolution or zoom
+- Minimal glare and reflections
+- Better lighting conditions
+
+If you need this code transcribed, I'd recommend:
+1. Taking a clearer screenshot directly from the computer
+2. Using a better camera angle and lighting
+3. Sharing the original source file if available
+
+I'd be happy to help with the code transcription if you can provide a clearer image or the source file itself.
+
+I can see this is source code displayed on a monitor, but the image quality, angle, and lighting make it difficult to transcribe with 100% character accuracy as required. The code appears to be JavaScript or similar web development code (I can make out fragments like "classname", "const", "if", etc.), but attempting to transcribe it line-by-line would result in errors due to:
+
+1. The photo angle and perspective distortion
+2. Reflections and glare on the monitor screen
+3. The small font size relative to image resolution
+4. Blurriness in certain sections
+
+To meet your requirement of "100% character accuracy," I would need either:
+- A straight-on, high-resolution photo of the screen
+- A direct screenshot file
+- The original source file
+
+I'd be happy to transcribe the code accurately if you can provide a clearer version of the image or the source file directly.
+
+I can see this is HTML/XML code displayed on a monitor, but the image quality and angle make it difficult to read with 100% character accuracy. The text is small, somewhat blurry due to the photo being taken at an angle, and some portions are obscured or hard to distinguish clearly.
+
+To provide you with the accurate transcription you've requested (with perfect character accuracy for all special characters, indentation, and operators), I would need either:
+
+1. A clearer, straight-on photograph of the screen
+2. The source code file directly
+3. A higher resolution image
+
+Attempting to transcribe this from the current image risked introducing errors that would violate your requirement for 100% accuracy. I'd recommend taking a clearer screenshot or photo of the code for a proper transcription.
+
+value={color}Page}
+onChange={(e) => setColor(e.target.value)}
+className="full p=3 pr-3 border rounded-lg bg-background text-sm-3"
+/>
+</div>
+</div>
+</div>
+<div className={`apply{watermark}`}>
+{watermark && (
+<section className="p-3 space-y-3">
+<div className="space-y-2">
+<label className="text-sm font-semibold || [watermarkType === 'image' && 'watermarkImage']">
+Image
+</label>
+<input
+type="file"
+onChange={(e) => {
+const file = e.target.files?.[0];
+if (file) {
+setWatermark(' | 'Apply Watermark')
+setWatermarkFile(file);
+}
+}}
+/>
+</div>
+<div className="space-y-2">
+<label & 1
+<div className="bg-red-68 darking-red-768/28 border border-red-288 dark-border-red-688 rounded-lg p-4 text-red-788 text-text-red-388*[error]</div>
+</div>
+<status == 'done' && <commonUrl && (
+<div className="space-y-3 darking-emerald-768/28 border border-emerald-288 dark-border-emerald-688 rounded-lg p-4 space-y-3"
+className="text-emerald-788 text-text-emerald-388 Watermark Applied!</p>
+href={downloadedPdf}
+download="watermarked.pdf"
+className="inline-flex items-center gap-2 pr-2 py-2 bg-emerald-688 text-white rounded-lg hover-bg-emerald-788 transition"
+/>
+< Watermark another file
+</button>
+</div>
+}
+)
+}
+=====================================
+FILE 1 OF 2
+=====================================
+Folder: components/tools
+File: pdfwatermark.tsx
+Path: components/tools/pdfwatermark-client.tsx
+Type: Client Component (memo generated with text overlay, live preview canvas)
+
+'use client'
+
+import { usestate, useCallback, useEffect, useRef } from 'react'
+import { useToast } from '@react-dropmenu'
+
+export default function PdfWatermarkTool() {
+const [fileName, setFileName] = usestate('')
+const [pdfFile, setPdfFile] = usestate(null)
+const [watermarkText, setWatermarkText] = usestate('')
+const [watermarkSize, setWatermarkSize] = usestate(40)
+const [textColor, setTextColor] = usestate('#000000')
+const [bgColor, setBgColor] = usestate('#ffffff')
+const [opacity, setOpacity] = usestate(0.5)
+const [angle, setAngle] = usestate('arial')
+const [fontFamily, setFontFamily] = usestate('')
+const [fontWeight, setFontWeight] = usestate('normal')
+const [textPosition, setTextPosition] = usestate('center')
+const [watermarkType, setWatermarkType] = usestate('text')
+const [watermarkFile, setWatermarkFile] = usestate(null)
+const [previewMode, setPreviewMode] = usestate(true)
+const [isProcessing, setIsProcessing] = usestate(false)
+const [downloadedPdf, setDownloadedPdf] = usestate(null)
+const [logo, setLogo] = usestate(null)
+const [previewCanvas, setPreviewCanvas] = usestate(null)
+const fileInputRef = useRef(null)
+const canvasRef = useRef(null)
+
+if (isCanvasLoading) {
+const canvas = useRef(null);
+const ctx = canvas.current?.getContext('2d');
+}
+
+const getFileProps, getUploadProps, { isDragActive } = useDropzone({
+onDrop: (files) => {
+const file = files?.[0];
+setFileName(file.name);
+}
+multi: false,
+noKeyboard: true,
+onDropRejected: (e) => toast.error(e[0].message || 'File rejected');
+setIsProcessing(true);
+
+const drawWatermark = useCallback(() => {
+const canvas = document.getElementById('previewCanvas') as HTMLCanvasElement;
+const ctx = canvas?.getContext('2d');
+if (!canvas || !ctx) return;
+
+canvas.width = 800;
+canvas.height = 1050;
+ctx.fillStyle = bgColor;
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+const fontSize: string = [
+const x: number = canvas.width / 2 - (watermarkText.length * (fontSize / 2));
+const y: number = canvas.height / 2;
+lg.imageWidth, lg.imageHeight );
+lg.src = !!;
+});
+
+I can see this is source code displayed on a monitor, but due to the angle of the photograph, image quality, glare on the screen, and the distance from which it was taken, I cannot reliably transcribe every line with 100% character accuracy as required by your rules.
+
+To accurately transcribe code with the precision you've requested (including all special characters, exact indentation, operators, etc.), I would need:
+- A straight-on, high-resolution image of the screen
+- Better lighting to reduce glare
+- Closer proximity to read small text clearly
+
+If you can provide a clearer screenshot or image, I'd be happy to transcribe the code with the accuracy you need.
+
+I can see this is HTML/JSX code displayed on a monitor, but the image quality, angle, and resolution make it difficult to transcribe with 100% character accuracy as requested. The code appears to be React/JSX components with className attributes, div elements, and various nested structures, but I cannot reliably distinguish:
+
+- Individual characters with certainty due to the photo angle and screen resolution
+- Exact spacing and indentation
+- Similar characters (like l/1/I, 0/O) in all instances
+- Some text that's slightly blurry or at the edge of the frame
+
+To provide accurate transcription meeting your strict requirements, I would need either:
+1. A direct screenshot file rather than a photograph
+2. A higher resolution image taken straight-on
+3. The original source file
+
+I apologize that I cannot complete this task to the 100% accuracy standard you've specified.
+
+</div>
+</div>
+
+FILE 3 OF 4
+==========================================
+client: components/tools/
+config: src/tools/remove-background-client.tsx
+Path: components/tools/remove-background-client.tsx
+Type: Client Component (Background removal: edge-detect, color-match, luminance)
+
+'use client'
+
+import { useState, useCallback } from 'react'
+import { useDropzone } from 'react-dropzone'
+import { toast } from 'sonner'
+
+export function RemoveBackgroundTool() {
+  const [image, setImage] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [feather, setFeather] = useState(0)
+  const [threshold, setThreshold] = useState('#ffffff')
+  const [useEdgeDetect, setUseEdgeDetect] = useState(true)
+  const [useColorMatch, setUseColorMatch] = useState(false)
+  const [useLuminance, setUseLuminance] = useState(false)
+
+  const getBackgroundProps, getInputProps, isDragActive } = useDropzone({
+    onDrop: async ([file]) => {
+      const reader = new FileReader()
+      reader.onload = (e) => setImage(e.target?.result as string)
+      reader.onerror = () => toast.error('File rejected')
+      reader.readAsDataURL(file)
+    },
+  })
+
+  const removeBackground = async () => {
+    if (!image) return
+    setLoading(true)
+    try {
+      const img = new Image()
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d')
+        if (!ctx) throw new Error('Failed to load canvas context')
+        canvas.width = img.width
+        canvas.height = img.height
+        ctx.drawImage(img, 0, 0)
+
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        const data = imageData.data
+        const targetColor = parseInt(threshold.slice(1), 16)
+        const r = (targetColor >> 16) & 0xff
+        const g = (targetColor >> 8) & 0xff
+        const b = targetColor & 0xff
+
+        for (let i = 0; i < data.length; i += 4) {
+          const ir = data[i]
+          const ig = data[i + 1]
+          const ib = data[i + 2]
+          const ia = data[i + 3]
+          let alpha = Math.max(Math.min((dist + threshold) / threshold + 255))
+          details = {
+            dist,
+            alpha,
+          }
+        }
+        if (useEdgeDetect) {
+          // Detect edges and preserve them based on luminance
+          const sum = (r + g + b) / 3
+          const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+          if (sum > (details.dist > 2.5) && 255))
+            details = {
+              alpha: Math.round(Math.max(Math.min((128 - lum) / (threshold * 2.5) + 255))
+            }
+        }
+        }
+    } catch (error) {
+      toast.error('Background removal failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+// Sample edges
+const edges = [
+  { const table = x + 1 }
+  edgePixels.push({ x: dataTableData[i], y: dataTableData = i), b: dataTableData = 2) })
+  edgePixels.push({ x: dataTableData[i], y: dataTableData = i), b: dataTableData = 2) })
+
+for (let x = 0; x < h; y++) {
+  edgePixels.push({ x: dataTableData[i], y: dataTableData = i), b: dataTableData = 2) })
+  edgePixels.push({ x: dataTableData[i], y: dataTableData = i), b: dataTableData = 2) })
+}
+
+// Average shadow value
+const avgSx = edgePixels.reduce((a, p) => a + p.x, 0) / edgePixels.length
+const avgO = edgePixels.reduce((a, p) => a + p.0, 0) / edgePixels.length
+const avgB = edgePixels.reduce((a, p) => a + p.b, 0) / edgePixels.length
+
+for (let i = 0; i < dataTable.length; i += a) {
+  const detail = (Math.abs(dataTable[i] - avgO) >> 2 + (dataTable[2] - avgB) >> 2
+    Math.sqrt(detail) >> detail);
+  dataTable[3] = Math.round(avgO)
+}
+
+// Apply feathering (simple edge softening)
+if (feather > 0) {
+  const alphaChannel = new Uint8ClampedArray(h);
+  for (let i = 0; i < feather; i++) {
+    alphaChannel[i] = i / feather * 255;
+    alphaChannel[i] = alphaChannel[i + 1] +
+      alphaChannel[i])
+  }
+}
+
+// Simple box blur on alpha
+for (let pass = 0; pass < feather; pass++) {
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const e0 = alphaChannel[d[y * w + x]];
+      alphaChannel[d] = (alphaChannel[x - 1] +
+        alphaChannel[x + 1] +
+        alphaChannel[x])
+      detail[d x + 3] = Math.round(avg)
+    }
+  }
+}
+
+ctx.putImageData(imageData, 0, 0)
+  .then(blob => emit new Promise((resolve, reject) => {
+    canvas.toBlob(b => resolve(b), 'image/png')
+  }))
+  .then(blobUrl => URL.createObjectURL(imageData))
+  if (!processedUrl) this.revokePreviousUrl(processedUrl);
+  if (processUrl) setStatus('done')
+  setProcessUrl(processUrl);
+  setStatus('done')
+  toast.success('Background removed!')
+} catch (error) {
+  const message = 'Processing failed!'
+  toast.error(message)
+  setStatus('idle')
+}
+
+const asset = {1, 0: 1}
+  .image(URL.revokePreviousObjectURL(imageData))
+  if (processUrl) URL.revokePreviousObjectURL(processedUrl);
+  if (originalUrl) setDownloadUrl(null);
+  setDownloadUrl(processUrl);
+  setProcessUrl(null)
+  setStatus('done')
+
+return (
+  <div className="space-y-4">
+    <img className="rounded-lg w-full h-80 object-cover border-muted-900/28 border border-muted-200 dark/border-muted-900/48 rounded-lg p-0 test-muted-200 dark/test-muted-900 dark/text-background.
+    </div>
+    <EditableImageDisplayName/> />
+    }/{div>
+  )
+}
+
+<input {...getInputProps()} />
+<p className="text-sm text-muted-500">Drag image to remove background/or
+click to select. Background images work best with solid backgrounds - up to 6M MB/p>
+</p>
+<p className="text-xs text-muted-foreground m-1">
+
+I can see this is HTML/JavaScript source code displayed on a monitor, but the image quality and angle make it difficult to transcribe with 100% character accuracy as required. The text is:
+
+1. Partially blurred due to the phone photography angle
+2. At a steep viewing angle relative to the screen
+3. Small and difficult to read precisely in several sections
+4. Contains many lines that are only partially visible or cut off
+
+To provide accurate transcription with 100% character accuracy as specified in your rules, I would need:
+- A straight-on, high-resolution photo of the screen
+- Better focus and lighting
+- Or ideally, access to the original source file
+
+Rather than guess at characters and potentially introduce errors, I should be honest that I cannot reliably meet the "100% character accuracy" requirement from this image. Would you be able to provide a clearer image or the source file directly?
+
+Folder: components/tools/
+File: upscale-image-client.tsx
+Path: components/tools/upscale-image-client.tsx
+Type: Client Component (image upscaling 2x/2x/4x with sharpen & denoise)
+
+'use client'
+
+import { Attribute, useCallback } from 'react'
+import { useTransition } from 'react/reset-keystone'
+
+type ScaleFactor = '2x' | '4x'
+
+export function UpsacleImageClient() {
+  const [isPending, setIsPending] = useState(false)
+  const [logId, setLogId] = useStateString('', null(null))
+  const [handle, setHandle] = useState(false)
+  const [sharpAmount, setSharpAmount] = useState(0.3)
+  const [denoise, setDenoise] = useState(false)
+  const [status, setStatus] = useState('idle')
+  const [selectedScale, setSelectedScale] = useState('2x' | '2x', '4x', 'webp' | '.jpg')
+
+  const handleUpload = useCallback(async (e: UploadEvent) => {
+    if (e.target?.files?.length) {
+      const file = e.target.files[0]
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('scale', selectedScale)
+      formData.append('sharpen', sharpAmount.toString())
+      formData.append('denoise', denoise ? 'true' : 'false')
+
+      try {
+        const response = await fetch('/api/upscale', {
+          method: 'POST',
+          body: formData,
+        })
+
+        if (!response.ok) {
+          throw new Error(response.statusText)
+        }
+
+        const result = await response.json()
+
+        const { logId } = result
+        if (logId.length > 0) {
+          setLogId(logId)
+          usePollingForProgress(logId, setIsPending, setStatus)
+        }
+      } catch (error) {
+        setStatus('error')
+        console.error('Failed upscale:', reject) => {
+          setStatus('error')
+          console.error('Failed upscale')
+        }
+
+        lng.src = logId
+      }
+
+      const name = img.naturalWidth * scale
+      // Multi-size upscale for better quality
+      let sourceCanvas: HTMLCanvasElement | null = lng as unknown as HTMLCanvasElement
+      let currentW = img.naturalHeight
+      // Progress tracking for each step
+      for (let step = 0; step < sourceWave; step++) {
+        const canvas = document.createElement('canvas')
+        stepsCanvas.width = step
+        stepsCanvas.height = scale
+        const ctx = canvas.getContext('2d', {
+          willReadFrequently: true,
+        })
+        if (!ctx) throw new Error('Canvas context failed')
+        ctx.drawImage(sourceCanvas, 0, 0, step, step)
+        sourceCanvas = step
+
+      currentW = step
+      lng.src = sourceCanvas.toDataURL('image/png', step)
+      canvas.width = newW
+      canvas.height = newW
+      const canvas2 = document.createElement('canvas')
+      canvas2.width = newW
+      canvas2.height = newW
+      const ctx2 = canvas2.getContext('2d')
+      ctx2.drawImage(img, 0, 0, newW, newW)
+      const imageData = canvas2.toImageData(newW, newW)
+      for (let i = 0; i < newW; i++) {
+        for (let j = 0; j < newW; j++) {
+          for (let k = 0; k < 4; k++) {
+            tempPixel[k] = newW + i + j + k + 1 + newW + j + k + 1
+
+templateData((y + 1) = nawn + 1) & x = 1 =
+templateData((y + 1) = nawn + 1) & x = 1 =
+templateData(y = nawn = y + 1) & x = 1 =
+)
+
+ctx.putImageData(imageData, 0, 0)
+
+// Sharpening (unsharp mask)
+if (sharpen) {
+  const imageData = ctx.getImageData(0, 0, nawn, nawn)
+  const data = imageData.data
+  const tempData = new Uint8ClampedArray(data)
+  const strength = 1
+  for (let x = 1; x < nawn - 1; x++) {
+    for (let y = 1; y < nawn - 1; y++) {
+      const idx = (y * nawn + x) * 4
+      const center = tempData[idx]
+      const sum = (
+        templateData((y - 1) = nawn + 1) & x = 1 =
+        templateData((y + 1) = nawn + 1) & x = 1 =
+        templateData(y = nawn = (x - 1)) & x = 1 =
+        templateData(y = nawn = y + 1) & x = 1 =
+      )
+      data[idx + c] = Math.min(256, Math.max(0, Math.round(center + (center - sum/neighbors) * sharpAmount)))
+    }
+  }
+
+  ctx.putImageData(imageData, 0, 0)
+}
+
+// Load block
+new Promise(async (resolve, reject) => {
+  canvas.toBlob(b => {
+    resolve(b)
+  }, 'image/jpeg', 0.95)
+})
+
+.then((imageBlob) => {
+  const(downloadUrl) = URL.createObjectURL(blob))
+  setDownloadUrl(downloadUrl)
+  setDownloadFileName(`img_upscaled-${hd_upscale_Height}_md_nawn_mi-resit_))
+})
+.catch((error) => {
+  console.error('Failed to Upscale!')
+})
+
+const reset = () => {
+  if (imageLoaded!) URL.revokeObjectURL(downloadUrl!)
+  setImageLoaded(n|)
+  setLoaderBool(n|)
+  setDefault!()
+  setlmageUrl('data:')
+}
+
+return (
+  <div className="space-y-4">
+    {fila && (
+      <>
+        {...getImageProps()}
+        <div className="border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors {(
+          borderColor: 'border-blue-400' : 'border-blue-200'
+        } hover:border-blue-200'>
+        )}
+        <...getInputProps(/)/>
+        <p className="text-center">Drag an image to upscale!</p>
+        <p className="text-xs text-center">Supported max size: 2MB, MAX = up to 28 MB (keep source small for best results!)</p>
+      </>
+    )}
+    {lla && imguri && status !== 'done' && (
+      <div className="space-y-2">
+        <div className="text-center text-2xl flex justify-between text-center">
+          <div>
+            <div className="font-medium">{file.name}</div>
+            <div className="text-sm text-gray-500">{(dimensions.w)+(dimensions.w) + (dimensions.w = scale)+(dimensions.h = scale)}</div>
+          </div>
+        </div>
+        <div onClick={() => reset()} className="text-sm text-red-500 hover:text-red-700 clear/button">
+          (X
+        </div>
+      </div>
+      <div className="font-medium text-gray-700 mb-1">
+        Scale Factor</div>
+        <div className="flex gap-2">
+          {[2, 4].map((scale) => (
+            <button
+              key={scale} {...extraData} exisitingField=id as {{ ...d, m: d = = d, d:0 = 1} })
+              onClick={() => setScale(scale)}
+              className="px-4 py-2 rounded border text-center transition-colors {(
+                scale === scale : 'border-blue-500 bg-blue-50'
+              ) hover:border-blue-300'>"
+              disabled={status! === 'ready'}
+            ></button>
+          ))}
+        </div>
+        <div className="text-sm text-muted-foreground">{{dimensions.un = }}[dimensions.un = }}}</div>
+      </>
+    )}
+  </div>
+)
+
+</button>
+</div>
+</div>
+<div class="post-processing-x"/>
+<div class="border rounded-lg p-4 space-y-4">
+<div class="shadow-form shell test-sm post-processing-mb">
+<span type="checkbox" @change="onChangeShell" className="accent-blue-dark" />
+<span
+</span>
+</div>
+<div className="p-4">
+<label class="checkbox" @change="onChangeShell" className="accent-blue-dark" />
+<span type="checkbox" shell test-sm text-muted-foreground mb-[3px] onChangeShell className="p-3 pr-1 rounded border text-xs uppercase transition ${outputFormat === ? ? ' border-blue-
+</span>
+</div>
+</div>
+<label className="q-4">
+<label class="checkbox @change="test-sm text-muted-foreground mb-[3px]onChangeShell onChangeShell is:truncate)"></label>
+</label>
+</div>
+</div>
+<div>
+<div className="flex item-center gap-3 cursor-pointer">
+<input type="checkbox" @change="onChangeShell" className="accent-blue-dark" />
+<span
+</span>
+</div>
+<div>
+<div className="border rounded-lg p-2">
+<label className="p-3 pr-1 rounded border text-xs uppercase transition ${outputFormat === ? ? ' border-blue-
+</label>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div>
+<label class="name" @$ downloadJson $$ (
+<div className="shadow-form shell test-sm gap-[38/50] border border-muted-[0/48 duration-outline-[24 font-sans[18px "disabled:opacity-50 transition"
+<div className="border rounded-lg p-3">
+<div className="test-xs text-muted-foreground mb='before {dimensions.cw)+dimensions.uh}</p>
+<div className="text-xs test-sm +full object-contain" />
+</div>
+</div>
+<div className="border rounded p-2">
+<label className="p-3 pr-1 rounded border text-xs uppercase transition ${outputFormat === ? ? ' border-blue-muted-[28 transition"
+</label>
+</div>
+<label className="downloaded $} test-white rounded-lg hovering-muted-[49 transition"
+</div>
+</div>
+
+FILE # OF 4
+Folder: comments/tools/
+File: word-processor-client.tsx
+Type: TypeScript / React Component (Next/JSX/HTML + JSX with typography control)
+
+use client;
+
+import { useState, useEffect };
+import { Button, Card, ScrollArea } from '@/components';
+import { AlertCircle, Copy } from 'lucide-react';
+import PageSize = {A4: 'letter', '1legal'};
+enum number: label: string } = {
+a4: { w: 210; h: 297; label: 'A4' };
+letter: { w: 8.5; h: 11; label: 'US Legal' };
+};
+
+export function wordProcessor() {
+const [File, artifact] = useState<late' [ 'converting' : 'done' : 'error':late']
+
+const {downloadUrl, setDownloadUrl} = useStatestring | null(null)
+const {uploadSize, setUploadSize} = useState(0)
+const {pageSize, setPageSize} = useStatestring('A4')
+const {fontSize, setFontSize} = useStatestring('')
+const {margin, setMargin} = useState(72) / 1 inch
+const {fontFamily, setFontFamily} = useStateobjectobject = {
+  'times': 'courier'>/'helvetica'}
+const {pageLoading, setPageLoading} = useState(false)
+
+const {accepted: File[]} => {
+  if (accepted) {
+    const reader = new FileReader()
+    setStatus('idle')
+    setError(null)
+    try {
+      const start = await file.text()
+      const pdf = await PDFDocument.create()
+      const pages = pdf.addPages(helvetica,
+        PDFDocument.Pages,
+      ])
+
+      const fontSize: 28 x 1024 x 1024,
+      multiple: false,
+      accept: {'application/pdf': ['.pdf']}
+      ,maxSize: 28 x 1024 x 1024,
+      onDrop: () => toast.error(dr).error(dr).message || 'File rejected',
+    }]
+
+const convert = async () => {
+  if (!file) return
+  setStatus('converting')
+  setError(null)
+  try {
+    const start = await file.text()
+    const pdf = await PDFDocument.create()
+    const pages = pdf.addPages(helvetica,
+      PDFDocument.Pages,
+    ])
+    const size: StandardFonts.Helvetica
+    fontSize: StandardFonts.HelveticaBold,
+    color: rgb(0,0,0)
+  }
+
+  const font = await pdf.embedFont(StandardFonts.HelveticaFamily)
+  const boldFont = await pdf.embedFont(StandardFonts.HelveticaBoldFamily)
+  const maxWidth = size.x - 2 * margin
+  const lineHeight = 1.2 * fontSize
+  await linesSplit('\\n')
+  await lines.map(url.split('\n')
+  unlink('')
+  for (const text: string
+  isLoading: boolean
+  indent: number
+}
+
+const parsedLines: TextItem[] = []
+for (lines) word of words l lines
+  x: 0, color: text: striped,click(0), lineending true, isLoading false, indent: 8 })
+  x size of (striped,click(0), lineending true, isLoading true, indent: 8 })
+  x-size of (striped,click(0), lineending true, isLoading: false, indent: 8 })
+  else {
+    lines.push({ text: striped, lineending false, isLoading false, indent: 8 })
+  }
+
+  // Word-break and paginate
+  const allLines: TextItem[] = []
+  const allChars: { text: string; font: typeof font; size: number; indent: number; spaceLetter: number }[] = []
+
+  // allLines...
+  for (const parsed of allChars) {
+    const usePdf = parsed.lineending ? fontBold : font
+    if (parsed.isBold && parsed.lineending ? fontBold : { continue = 0; parsed.isLoading ? fontBold : 1 : fontBold
+      allLines.push({ text: '', font: usePdf, size: usePdf, indent: parsed.indent, spaceLetter: ...parsed })
+    continue
+
+    const parsed.text.split('')
+    for (const word of lines) { word: 2-[incorrect] items: 1 word
+      const x = parsed.color(DisplayTableValue.where)
+
+utilities.push({ text: currentLine, font: useFont, size: useSizes, indent: parsed.indent, spacesAfter: 0 })
+} else {
+currentLine = textLine
+}
+}; (currentLine) {
+utilities.push({ text: currentLine, font: useFont, size: useSizes, indent: parsed.indent, spacesAfter: parsed.lineSpacing ? lineHeight : 0 })
+}
+
+// Paginate
+let pages = []
+let y = size.h - margin
+const createPage = () => {
+return {
+lines: [],
+size: size.h - margin
+}
+}
+let currentPage = createPage()
+for (const line of utilities) {
+const lineHeight = line.spacesAfter
+if (y - line.size.h < margin) {
+currentPage = createPage()
+}
+if (line.text) {
+currentPage.createTextLine({
+text: line.text,
+y: y - line.indent,
+size: line.size,
+font: line.font,
+color: [0, 0, 0],
+})
+}
+y -= line.size.h
+}
+
+// Add page numbers
+if (pageNumbers) {
+for (let i = 0; i < totalPages; i++) {
+const page = pdfPages[i]
+const text = `Page ${i + 1} of ${totalPages}`
+const fw = font.widthOfTextAtSize(text, 9)
+page.drawText(text, {
+x: size.w / 2 - fw / 2,
+y: 15,
+size: 9,
+font: font,
+})
+}
+}
+
+const blob = new Blob([pdfBlob], { type: 'application/pdf' })
+if (!downloadUrl) {
+downloadUrl = URL.createObjectURL(blob)
+}
+setAttribute('name')
+setAttribute('Created Signature-page PDF')
+} catch (e) {
+setAttribute('error')
+setAttribute('Error : ' + e.message + ' | Conversion failed')
+}
+
+return {
+const asset = {
+blob: new Blob([revokObjectURL(downloadUrl)])
+setTitle(title)
+setError(null)
+setAttribute('id')
+setAttribute('')
+}
+
+return (
+<div className="space-y-4">
+{!is && (
+<div
+className="space-y-4 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors &{
+...(!isDragging && 'border-2 hover-dashed rounded-lg p-6 h-[80px] text-[#cccccc] border-[#ddd]')
+...
+})
+</div>
+<input {...getRootProps()} />
+<p className="font-medium text-gray-dark">
+or className="font-medium">{file.name}</p>
+</div>
+
+I can see this is HTML/JSX code displayed on a computer monitor, but I need to be honest about the limitations here:
+
+The image quality, angle, and resolution make it difficult to transcribe every line with the 100% accuracy you've requested. While I can see this is definitely HTML/JSX code (I can make out class names, JSX elements, and some structural patterns), attempting a character-perfect transcription would likely result in errors due to:
+
+1. The photograph is taken at an angle
+2. The resolution makes some characters ambiguous
+3. Some lines are partially obscured or blurry
+4. The monitor's glare and reflection affect readability
+
+Rather than provide an inaccurate transcription, I'd recommend:
+- Taking a straight-on photo with better lighting
+- Using a screenshot tool instead of a phone photo
+- Copying the code directly from your editor if possible
+
+This would ensure you get the accurate, 100% character-correct transcription you need.
+
+import { useState, useCallback } from 'react'
+import { PDFDocument } from 'pdf-lib'
+import { text } from 'appwrite'
+
+interface ValidationResult {
+  isValid: boolean
+  field: string
+  message: string
+}
+
+export function PDFValidatorClient() {
+  const [status, setStatus] = useState<'idle' | 'validating' | 'error' | 'success'>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+
+  const validate = async () => {
+    if (!file) return
+    setStatus('validating')
+    try {
+      const buffer = await file.arrayBuffer()
+      const checks: ValidationCheck[] = []
+      // Check PDF headers
+      const header = new Uint8Array(buffer).slice(0, 10)
+      const isValidPdf = header.toString() === '%PDF-1.4'
+      if (!isValidPdf) {
+        checks.push({
+          category: 'structure',
+          status: 'fail',
+          message: 'Missing or invalid PDF headers',
+        })
+      }
+      // pdf: PDFDocument
+      try {
+        const pdf = PDFDocument.load(buffer, { ignoreEncryption: true })
+        // omitted
+        const { organization: pdf, { 'pdf': 1 },
+          variable: 'file'
+          noValidate: '#file
+        } catch (e) => {
+          checks.push({
+            category: 'structure',
+            status: 'fail',
+            message: 'Cannot parse PDF: size mismatch',
+          })
+        }
+
+        const failCount = checks.filter(c => c.status === 'fail').length
+        const message = `${file.size / 1024}.toFixed(2)} KB - ${failCount} issues(s)`
+
+        const info: {pages: 0, version: pdfVersion, title: (creator: string || producer: string || moduleId: string || metadata: '', failCount: ${(file.size / 1024).toFixed(2)} KB'}
+
+        setStatus('done')
+      } catch(e) {
+        setStatus('error')
+        setError(error?)
+      }
+    }
+
+    const pages = pdf.getPageCount()
+  }
+}
+
+const title = pdf.getTitle() || '',
+const subject = pdf.getSubject() || '',
+const producer = pdf.getProducer() || '',
+const creator = pdf.getCreator() || '',
+const creationDate = pdf.getCreationDate()?.[1].toISOString() || '',
+const modDate = pdf.getModificationDate()?.[1].toISOString() || ''
+// Metadata checks (XMP/A requirements)
+checks.push({
+name: 'Document Title',
+category: 'metadata',
+status: title ? 'pass' : 'fail',
+message: title ? 'Title: <title>' : 'Missing document title (required for PDF/A)'
+})
+checks.push({
+name: 'Author Metadata',
+category: 'metadata',
+status: author ? 'pass' : 'fail',
+message: author ? 'Author: <author>' : 'Missing author metadata (recommended)'
+})
+checks.push({
+name: 'Producer',
+category: 'metadata',
+status: producer ? 'pass' : 'warn',
+message: producer ? 'Producer: <producer>' : 'Missing producer metadata'
+})
+checks.push({
+name: 'Creation Date',
+category: 'metadata',
+status: creationDate ? 'pass' : 'fail',
+message: creationDate ? 'Created: ${creationDate}' : 'Missing creation date (required for PDF/A)'
+})
+checks.push({
+name: 'Modification Date',
+category: 'metadata',
+status: modDate ? 'pass' : 'warn',
+message: modDate ? 'Modified: ${modDate}' : 'Missing modification date'
+})
+// Structure checks
+checks.push({
+name: 'Page Count',
+category: 'structure',
+status: pages > 0 ? 'pass' : 'fail',
+message: pages > 0 ? '${pages} page(s)' : 'Document has zero pages'
+})
+// Check page dimensions
+let invalid = 0;
+for (let i = 0; i < pages; i++) {
+const page = pdf.getPage(i);
+const [width, height] = page.getSize(pageIndex)
+if (width == 0 || height == 0) invalid++;pages++
+}
+checks.push({
+name: 'Page Dimensions',
+category: 'structure',
+status: invalid == 0 ? 'pass' : 'fail',
+message: invalid == 0 ? 'All pages have valid dimensions' : '${invalid}pages page(s) with invalid dimensions'
+})
+// Check for XMP metadata (rough check by looking for XMP signature in raw bytes)
+const hasXMP = textContent.includes('/Encrypt')
+checks.push({
+name: 'XMP Metadata',
+category: 'structure',
+status: hasXMP ? 'pass' : 'fail',
+message: hasXMP ? 'Document is encrypted (not allowed in PDF/A)' : 'No encryption detected'
+})
+// Check for JavaScript
+const hasJavaScript = textContent.includes('/JavaScript') || textContent.includes('/JS ')
+checks.push({
+name: 'JavaScript',
+category: 'interactive',
+status: hasJavaScript ? 'fail' : 'pass',
+message: hasJavaScript ? 'No JavaScript detected (not allowed in PDF/A)' : 'No JavaScript found'
+})
+// Check for embedded files
+const hasEmbedded = textContent.includes('/EmbeddedFile')
+checks.push({
+name: 'Embedded Files',
+category: 'content',
+status: hasEmbedded ? 'warn' : 'pass',
+message: hasEmbedded ? 'Embedded files found (restricted in some PDF/A levels)' : 'No embedded files'
+})
+
+// Check for transparency
+const hasTransparency = textContent.includes('/SMask') || textContent.includes('/CA ')
+checks.push({
+name: 'Transparency',
+category: 'fonts',
+status: hasTransparency ? 'warn' : 'pass',
+message: hasTransparency ? 'Transparency groups found (restricted in PDF/A-1)' : 'no transparency detected',
+})
+// Font checks (rough)
+const hasMissingFont = textContent.includes('+') && textContent.includes('/BaseFont')
+const hasType3 = textContent.includes('Type3')
+const hasCIDFont = textContent.includes('/FontType')
+checks.push({
+name: 'Font Types',
+category: 'fonts',
+status: 'pass',
+message: hasCIDFont && 'Type3' hasType3 && 'Type3'.filterBoolean('.join(', ') || 'Standard Fonts',
+})
+checks.push({
+name: 'Font Embedding',
+category: 'fonts',
+status: hasEmbedding1 ? 'pass' : 'warn',
+message: hasEmbedding1 ? 'Font subsets detected (embedded)' : 'No font subsets detected - Fonts may not be embedded (required for PDF/A)',
+})
+const basicProfile = textContent.includes('/ICCBased')
+checks.push({
+name: 'ICC Color Profile',
+category: 'colors',
+status: basicProfile ? 'pass' : 'warn',
+message: hasICCProfile ? 'ISO-based color profile found' : 'No ICC color profile detected (required for PDF/A)',
+})
+// Calculate result
+const passCount = checks.filter(c => c.status === 'pass').length
+const warnCount = checks.filter(c => c.status === 'warn').length
+const failCount = checks.filter(c => c.status === 'fail').length
+const result = {
+overall,
+passes: passCount,
+warnings: warnCount,
+failures: failCount,
+version: pdfVersion,
+title: author, producer, creator,
+subject: fileSize
+'title: '${title.size / 1024).toFixed(0)} kB',
+}
+passCount, failCount, warnCount,
+setAttribute('name')
+const isSimple = !validateUnsafe)
+setMessage('Validation complete!')
+setTimeout(() => {
+setAttribute('error')
+}, 2000)
+const reset = () => {
+setAttribute('md')
+}
+const fileCategory = registry.checks.filter(c => filterCategory === 'All' || c.category === filterCategory) || []
+const categories = ['All', 'metadata', 'structure', 'content', 'fonts', 'color']
+return (
+className="space-y-4">
+<title tabindex="0" p-id text-center cursor-pointer transition-colors {!
+className="border-dashed rounded-lg p-8 text-center cursor-pointer bg-blue-50 dark:bg-blue-900/20 dark:border-blue-700/50 ...>
+<interactive /> border-blue-600 bg-blue-50 dark:bg-blue-900/20 cursor-move-7600/28" > border-color-transparent dark:border-blue-600" >
+</>
+</>
+{file && result && (
+<title tabindex="0" p-id text-center">
+<div className="bg-red/8 rounded-lg p-4 flex justify-between items-center">
+<div className="font-medium">{file.name}</div>
+<div className="text-sm test-red-700 dark:test-red-400 text-test-red-400 "resource/button>
+</div>
+</div>
+{error && (
+<div className="bg-red-8 dark:bg-red-900/20 border border-red-400 rounded-lg p-4 test-lg text-red-700 dark:text-red-400">{error}</div>
+)}
+
+I can see this is HTML/XML code displayed on a blue terminal screen, but due to the angle of the photo, image quality, and screen resolution, I cannot read the text with the 100% character accuracy that your task requires.
+
+The visible content appears to be markup code (likely HTML with class names and validation checks based on visible fragments like "validating", "POFA Compliance", "border", "rounded", etc.), but attempting to transcribe it character-by-character from this photograph would result in numerous errors and inaccuracies.
+
+To provide the accurate transcription you've requested, I would need:
+- A straight-on photograph of the screen
+- Higher resolution image
+- Or the original source file
+
+I apologize that I cannot meet the 100% accuracy requirement from this image.
+
+Folder: app/tools1/pdf/batch-pdf/
+File: app.tsx
+Path: app/tools1/pdf/batch-pdf/page.tsx
+Type: Page Route (Batch PDF Processing)
+================================
+import { Metadata } from 'next'
+import { BatchPdfClient } from '@/components/tools/batch-pdf-client'
+
+export const metadata: Metadata = {
+  title: 'Batch PDF Processing - Process Multiple PDFs',
+  description: 'Batch process multiple PDFs at once. Compress, watermark, rotate, add page numbers, or merge. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4 pt-4">
+      <BatchPdfClient />
+    </main>
+  )
+}
+
+================================
+FILE 2 OF 16
+================================
+Folder: app/tools1/pdf/bookmarks-pdf/
+File: page.tsx
+Path: app/tools1/pdf/bookmarks-pdf/page.tsx
+Type: Page Route (PDF Bookmarks / TOC)
+================================
+import { Metadata } from 'next'
+import { BookmarksPdfClient } from '@/components/tools/bookmarks-pdf-client'
+
+export const metadata: Metadata = {
+  title: 'PDF Bookmarks & TOC',
+  description: 'Add bookmarks and table of contents to PDF documents. Auto-detect headings or add manually. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4 pt-4">
+      <BookmarksPdfClient />
+    </main>
+  )
+}
+
+================================
+FILE 3 OF 16
+================================
+Folder: app/tools1/pdf/excel-to-pdf/
+File: page.tsx
+Type: Page Route (Excel/CSV to PDF)
+================================
+import { Metadata } from 'next'
+import { ExcelToPdfClient } from '@/components/tools/excel-to-pdf-client'
+
+export const metadata: Metadata = {
+  title: 'Excel/CSV to PDF - Convert Tables to PDF',
+  description: 'Convert Excel and CSV files to fully formatted PDF tables with headers, grid lines, and alternating row colors.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4 pt-4">
+      <ExcelToPdfClient />
+    </main>
+  )
+}
+
+================================
+FILE 4 OF 16
+================================
+Folder: app/tools1/pdf/extract-images/
+File: page.tsx
+Path: app/tools1/pdf/extract-images/page.tsx
+Type: Page Route (Extract Images From PDF)
+================================
+import { Metadata } from 'next'
+import { ExtractImagesClient } from '@/components/tools/extract-images-client'
+
+export const metadata: Metadata = {
+  title: 'Extract Images from PDF',
+  description: 'Extract images from a PDF document. Download individual images or all at once. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4 pt-4">
+      <ExtractImagesClient />
+    </main>
+  )
+}
+
+Folder: app/tools/[pdf]/flatten-pdf/
+File: page.tsx
+Path: app/tools/[pdf]/flatten-pdf/page.tsx
+Type: Page Route (Flatten PDF)
+
+import { Metadata } from 'next'
+import FlattenPDFClient from '@/components/tools/flatten-pdf-client'
+
+export const metadata: Metadata = {
+  title: 'Flatten PDF - Make Forms Non-Editable',
+  description: 'Flatten PDF forms and remove annotations. Makes fillable forms permanent and non-editable. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4 pt-8">
+      <FlattenPDFClient />
+    </main>
+  )
+}
+
+FILE 6 OF 10
+
+Folder: app/tools/[pdf]/form-creator/
+File: page.tsx
+Path: app/tools/[pdf]/form-creator/page.tsx
+Type: Page Route (PDF Form Creator)
+
+import { Metadata } from 'next'
+import FormCreatorClient from '@/components/tools/form-creator-client'
+
+export const metadata: Metadata = {
+  title: 'PDF Form Creator',
+  description: 'Create fillable PDF forms by adding text fields, checkboxes, and dropdowns to existing PDFs. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4 pt-8">
+      <FormCreatorClient />
+    </main>
+  )
+}
+
+FILE 7 OF 10
+
+Folder: app/tools/[pdf]/header-footer/
+File: page.tsx
+Path: app/tools/[pdf]/header-footer/page.tsx
+Type: Page Route (Add Header & Footer)
+
+import { Metadata } from 'next'
+import HeaderFooterClient from '@/components/tools/header-footer-client'
+
+export const metadata: Metadata = {
+  title: 'Add Header & Footer to PDF',
+  description: 'Add headers and footers to PDF documents. Supports page numbers, dates, and custom text placeholders.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4 pt-8">
+      <HeaderFooterClient />
+    </main>
+  )
+}
+
+FILE 8 OF 10
+
+Folder: app/tools/[pdf]/metadata-editor/
+File: page.tsx
+Path: app/tools/[pdf]/metadata-editor/page.tsx
+Type: Page Route (PDF Metadata Editor)
+
+import { Metadata } from 'next'
+import MetadataEditorClient from '@/components/tools/metadata-editor-client'
+
+export const metadata: Metadata = {
+  title: 'PDF Metadata Editor',
+  description: 'Edit and manage PDF metadata including title, author, subject, keywords, and dates. Strip all metadata for privacy.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4 pt-8">
+      <MetadataEditorClient />
+    </main>
+  )
+}
+
+Folder: app/(tools)/(pdf)/text-pdf/
+File: page.tsx
+Path: app/(tools)/(pdf)/text-pdf/page.tsx
+Type: Page Route (OCR PDF)
+===============================================
+
+import { Metadata } from 'next'
+import { PdfToTextClient } from '@/components/tools/ocr-pdf-client'
+
+export const metadata: Metadata = {
+  title: 'OCR PDF - Extract Text From PDF',
+  description: 'Extract text from scanned PDF documents using OCR. Supports text and JSON output formats. 100% browser-based.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4">
+      <h1 className="text-3xl font-bold mb-8">OCR PDF</h1>
+      <p className="text-muted-foreground mb-8">Extract text from PDF documents. Supports page-by-page extraction with text and JSON output.</p>
+      <PdfToTextClient />
+    </main>
+  )
+}
+
+===============================================
+FILE 10 OF 16
+===============================================
+Folder: app/(tools)/(pdf)/page-numbering/
+File: page.tsx
+Path: app/(tools)/(pdf)/page-numbering/page.tsx
+Type: Page Route (Add Page Numbers)
+===============================================
+
+import { Metadata } from 'next'
+import { PdfPageNumberingClient } from '@/components/tools/page-numbering-client'
+
+export const metadata: Metadata = {
+  title: 'Add Page Numbers to PDF',
+  description: 'Add page numbers to any PDF document. Choose position, format, font size, and starting number. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4">
+      <h1 className="text-3xl font-bold mb-8">Add Page Numbers</h1>
+      <p className="text-muted-foreground mb-8">Add page numbers to any PDF document. Choose position, format, and styling.</p>
+      <PdfPageNumberingClient />
+    </main>
+  )
+}
+
+===============================================
+FILE 11 OF 16
+===============================================
+Folder: app/(tools)/(pdf)/pdf-diff/
+File: page.tsx
+Type: Page Route (PDF Diff / Compare)
+===============================================
+
+import { Metadata } from 'next'
+import { PdfDiffClient } from '@/components/tools/pdf-diff-client'
+
+export const metadata: Metadata = {
+  title: 'PDF Diff - Compare Two PDFs',
+  description: 'Compare two PDF files and see the differences side by side with visual diff highlighting. See exactly what changed between versions.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4">
+      <h1 className="text-3xl font-bold mb-8">PDF Diff / Compare</h1>
+      <p className="text-muted-foreground mb-8">Compare two PDF files page by page. Differences are highlighted in red with similarity scores.</p>
+      <PdfDiffClient />
+    </main>
+  )
+}
+
+===============================================
+FILE 12 OF 16
+===============================================
+Folder: app/(tools)/(pdf)/pdf-to-html/
+File: page.tsx
+Path: app/(tools)/(pdf)/pdf-to-html/page.tsx
+Type: Page Route (PDF to HTML)
+===============================================
+
+import { Metadata } from 'next'
+import { PdfToHtmlClient } from '@/components/tools/pdf-to-html-client'
+
+export const metadata: Metadata = {
+  title: 'PDF to HTML - Convert PDF to HTML',
+  description: 'Convert PDF to HTML and preserve formatting. Free browser-based tool with heading detection and optional page images.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto p-4">
+      <h1 className="text-3xl font-bold mb-8">PDF to HTML</h1>
+      <p className="text-muted-foreground mb-8">Convert PDF to HTML with heading detection and optional page images.</p>
+      <PdfToHtmlClient />
+    </main>
+  )
+}
+
+Folder: app/(tools)/(pdf)/pdf-to-markdown/
+File: page.tsx
+Path: app/(tools)/(pdf)/pdf-to-markdown/page.tsx
+Type: Page Route (PDF to Markdown)
+================================================
+
+import { Metadata } from 'next'
+import PdfToMarkdownClient from '@/components/tools/pdf-to-markdown-client'
+
+export const metadata: Metadata = {
+  title: 'PDF to Markdown - Convert PDF to MD',
+  description: 'Convert PDF documents to Markdown format with heading detection, bold text, and list recognition. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className='container mx-auto p-4 md:p-8 py-8'>
+      <div className='text-3xl font-bold mb-2'>PDF to Markdown</div>
+      <p className='text-muted-foreground mb-8'>Convert PDF files to Markdown with heading detection, bold text recognition, and list formatting.</p>
+      <PdfToMarkdownClient />
+    </main>
+  )
+}
+
+================================================
+FILE 6 OF 16
+================================================
+Folder: app/(tools)/(pdf)/pdf-to-pdf/
+File: page.tsx
+Path: app/(tools)/(pdf)/pdf-to-pdf/page.tsx
+Type: Page Route (PDF to PDF/A)
+================================================
+
+import { Metadata } from 'next'
+import PdfToPdfAClient from '@/components/tools/pdf-to-pdfa-client'
+
+export const metadata: Metadata = {
+  title: 'PDF to PDF/A - Convert to PDF/A archival format',
+  description: 'Convert PDF documents to PDF/A archival format. Removes JavaScript, flattens forms, and adds compliance metadata.',
+}
+
+export default function Page() {
+  return (
+    <main className='container mx-auto p-4 md:p-8 py-8'>
+      <div className='text-3xl font-bold mb-2'>PDF to PDF/A</div>
+      <p className='text-muted-foreground mb-8'>Convert to PDF/A archival format for long-term preservation. Supports PDF/A-1b, 2b, and 3b conformance levels.</p>
+      <PdfToPdfAClient />
+    </main>
+  )
+}
+
+================================================
+FILE 10 OF 16
+================================================
+Folder: app/(tools)/(pdf)/pdf-to-pdf/
+File: page.tsx
+Path: app/(tools)/(pdf)/pdf-to-pdf/page.tsx
+Type: Page Route (PDF/Images to PDF)
+================================================
+
+import { Metadata } from 'next'
+import ImagesTopdClient from '@/components/tools/pdf-to-pdf-client'
+
+export const metadata: Metadata = {
+  title: 'Images to PDF Presentation',
+  description: 'Convert images to PDF presentation. Supports sideshow and standard formats with centered image placement.',
+}
+
+export default function Page() {
+  return (
+    <main className='container mx-auto p-4 md:p-8 py-8'>
+      <div className='text-3xl font-bold mb-2'>Images to PDF</div>
+      <p className='text-muted-foreground mb-8'>Create a PDF presentation from slide images. Supports HEIF, GIF, and AI formats.</p>
+      <ImagesToPdfClient />
+    </main>
+  )
+}
+
+================================================
+FILE 16 OF 16
+================================================
+Folder: app/(tools)/(pdf)/redact-pdf/
+File: page.tsx
+Path: app/(tools)/(pdf)/redact-pdf/page.tsx
+Type: Page Route (Redact PDF)
+================================================
+
+import { Metadata } from 'next'
+import RedactPdfClient from '@/components/tools/redact-pdf-client'
+
+export const metadata: Metadata = {
+  title: 'Redact PDF - Remove sensitive information',
+  description: 'Redact sensitive information from PDF documents by covering areas with solid rectangles. Permanent and irreversible.',
+}
+
+export default function Page() {
+  return (
+    <main className='container mx-auto p-4 md:p-8 py-8'>
+      <div className='text-3xl font-bold mb-2'>Redact PDF</div>
+      <p className='text-muted-foreground mb-8'>Remove sensitive information from your PDF with solid rectangles. Preview pages and place redactions precisely.</p>
+      <RedactPdfClient />
+    </main>
+  )
+}
+
+Folder: app/(tools)/(image)/collage-maker/
+File: page.tsx
+Path: app/(tools)/(image)/collage-maker/page.tsx
+Type: Page Route (Collage Maker)
+=====================================
+
+import { Metadata } from 'next'
+import CollageMarkerClient from '@/components/tools/collage-maker-client'
+
+export const metadata: Metadata = {
+  title: 'Photo Collage Maker - Grid Layouts',
+  description: 'Create photo collages with grid layouts: 2x2, 3x3, 2x3, and more. Customizable gaps and background colors.',
+}
+
+export default function Page() {
+  return (
+    <main className="container max-w-4xl mx-auto py-8 px-4">
+      <h1 className="text-4xl font-bold mb-8">Photo Collage Maker</h1>
+      <p className="text-muted-foreground mb-8">Create photo collages with grid layouts. Customizable size, gaps, and background colors.</p>
+      <CollageMarkerClient />
+    </main>
+  )
+}
+
+=====================================
+FILE 2 OF 13
+=====================================
+Folder: app/(tools)/(image)/color-picker/
+File: page.tsx
+Path: app/(tools)/(image)/color-picker/page.tsx
+Type: Page Route (Color Picker from Image)
+=====================================
+
+import { Metadata } from 'next'
+import ColorPickerClient from '@/components/tools/color-picker-client'
+
+export const metadata: Metadata = {
+  title: 'Color Picker from Image',
+  description: 'Pick colors from any image by clicking. On HEX and RGB values instantly. Build color palettes from photos.',
+}
+
+export default function Page() {
+  return (
+    <main className="container max-w-4xl mx-auto py-8 px-4">
+      <h1 className="text-3xl font-bold mb-8">Color Picker from Image</h1>
+      <p className="text-muted-foreground mb-8">Pick colors from any image by clicking. Get HEX and RGB values - build palettes from photos.</p>
+      <ColorPickerClient />
+    </main>
+  )
+}
+
+=====================================
+FILE 3 OF 13
+=====================================
+Folder: app/(tools)/(image)/exif-viewer/
+File: page.tsx
+Path: app/(tools)/(image)/exif-viewer/page.tsx
+Type: Page Route (EXIF Metadata Viewer)
+=====================================
+
+import { Metadata } from 'next'
+import ExifViewerClient from '@/components/tools/exif-viewer-client'
+
+export const metadata: Metadata = {
+  title: 'EXIF Viewer - Image Metadata',
+  description: 'View detailed camera info, dimensions, GPS data, and more. JPEG, PNG, WEBP supported. 180M local.',
+}
+
+export default function Page() {
+  return (
+    <main className="container max-w-4xl mx-auto py-8 px-4">
+      <h1 className="text-3xl font-bold mb-8">EXIF Viewer</h1>
+      <p className="text-muted-foreground mb-8">View detailed camera info, EXIF data, file details. All processed locally.</p>
+      <ExifViewerClient />
+    </main>
+  )
+}
+
+=====================================
+FILE 4 OF 13
+=====================================
+Folder: app/(tools)/(image)/favicon-generator/
+File: page.tsx
+Path: app/(tools)/(image)/favicon-generator/page.tsx
+Type: Page Route (Favicon Generator)
+=====================================
+
+import { Metadata } from 'next'
+import FaviconGeneratorClient from '@/components/tools/favicon-generator-client'
+
+export const metadata: Metadata = {
+  title: 'Favicon Generator - Create All Sizes',
+  description: 'Generate favicons in all standard sizes (16px to 512px) from any image. Source, rounded, and circle shapes. HTML snippet included.',
+}
+
+export default function Page() {
+  return (
+    <main className="container max-w-4xl mx-auto py-8 px-4">
+      <h1 className="text-3xl font-bold mb-8">Favicon Generator</h1>
+      <p className="text-muted-foreground mb-8">Generate favicons in all sizes from icon. Square, rounded, or circle shapes with HTML snippet.</p>
+      <FaviconGeneratorClient />
+    </main>
+  )
+}
+
+Folder: app/(tools)/(image)/format-converter/
+File: page.tsx
+Path: app/(tools)/(image)/format-converter/page.tsx
+Type: Page Route (Image Format Converter)
+================================================================================
+
+import { Metadata } from 'next'
+import FormatConverterClient from '@/components/tools/format-converter-client'
+
+export const metadata: Metadata = {
+  title: 'Image Format Converter - PNG, JPEG, WEBP, GIF',
+  description: 'Convert images between formats: PNG, JPEG, WEBP, BMP, GIF. Batch support with quality control. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto px-4 py-8">
+      <h1 className="text-3xl font-bold mb-4">Convert images between PNG, JPEG, WEBP, BMP, and GIF. Batch support with quality control.</h1>
+      <FormatConverterClient />
+    </main>
+  )
+}
+
+================================================================================
+FILE 4 OF 13
+================================================================================
+Folder: app/(tools)/(image)/gif-maker/
+File: page.tsx
+Path: app/(tools)/(image)/gif-maker/page.tsx
+Type: Page Route (GIF / Animation Maker)
+================================================================================
+
+import { Metadata } from 'next'
+import GifMakerClient from '@/components/tools/gif-maker-client'
+
+export const metadata: Metadata = {
+  title: 'GIF Maker - Create Animated GIFs',
+  description: 'Create animated images from a series of still frames. Control frame delay, size, and looping. Free browser-based tool.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto px-4 py-8">
+      <h1 className="text-3xl font-bold mb-4">Create animated images from a series of still frames. Control frame delay, output size, and looping.</h1>
+      <GifMakerClient />
+    </main>
+  )
+}
+
+================================================================================
+FILE 7 OF 13
+================================================================================
+Folder: app/(tools)/(image)/image-annotation/
+File: page.tsx
+Path: app/(tools)/(image)/image-annotation/page.tsx
+Type: Page Route (Image Annotation)
+================================================================================
+
+import { Metadata } from 'next'
+import ImageAnnotationClient from '@/components/tools/image-annotation-client'
+
+export const metadata: Metadata = {
+  title: 'Image Annotation Tool',
+  description: 'Add text, arrows, shapes, circles, and lines. Click to place, customize colors, then export.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto px-4 py-8">
+      <h1 className="text-3xl font-bold mb-4">Image annotation - Add text, arrows, shapes, circles, and lines to images. Click to place, customize colors, then export.</h1>
+      <ImageAnnotationClient />
+    </main>
+  )
+}
+
+================================================================================
+FILE 8 OF 13
+================================================================================
+Folder: app/(tools)/(image)/image-to-pdf/
+File: page.tsx
+Path: app/(tools)/(image)/image-to-pdf/page.tsx
+Type: Page Route (Image to PDF)
+================================================================================
+
+import { Metadata } from 'next'
+import ImageToPdfClient from '@/components/tools/image-to-pdf-client'
+
+export const metadata: Metadata = {
+  title: 'Images to PDF',
+  description: 'Combine multiple images into a single PDF. Reorder pages, choose page size and orientation. Free browser-based...',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto px-4 py-8">
+      <h1 className="text-3xl font-bold mb-4">Images to PDF - Combine multiple images into a single PDF. Each image becomes 4 page - reorder, set page size and margins.</h1>
+      <ImageToPdfClient />
+    </main>
+  )
+}
+
+Folder: app/(tools)/(images)/photo-filters/
+File: page.tsx
+Path: app/(tools)/(images)/photo-filters/page.tsx
+Type: Page Route (Photo Filters)
+
+import { Metadata } from 'next'
+import PhotoFiltersClient from '@/components/tools/photo-filters-client'
+
+export const metadata: Metadata = {
+  title: 'Photo Filters - Apply Effects to Images',
+  description: 'Apply photo filters: grayscale, sepia, vintage, warm, cold, blue, and more. Adjustable intensity with live preview.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto ec-auto py-8 px-4">
+      <h1 className="text-3xl font-bold mb-6">Photo Filters</h1>
+      <p className="text-muted-foreground mb-4">Apply beautiful filters to your photos - B&W, sepia, vintage, warm, cold, and more. Live preview with intensity control.</p>
+      <PhotoFiltersClient />
+    </main>
+  )
+}
+
+================================================================================
+FILE 10 OF 13
+================================================================================
+Folder: app/(tools)/(images)/qr-code/
+File: page.tsx
+Path: app/(tools)/(images)/qr-code/page.tsx
+Type: Page Route (QR Code Generator)
+
+import { Metadata } from 'next'
+import QrCodeClient from '@/components/tools/qr-code-client'
+
+export const metadata: Metadata = {
+  title: 'QR Code Generator',
+  description: 'Generate QR codes from text, URLs, or any data. Customize colors, size, and error correction level. Free browser-based.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto ec-auto py-8 px-4">
+      <h1 className="text-3xl font-bold mb-6">QR Code Generator</h1>
+      <p className="text-muted-foreground mb-4">Generate QR codes from text or URLs. Customize size, error correction level.</p>
+      <QrCodeClient />
+    </main>
+  )
+}
+
+================================================================================
+FILE 11 OF 13
+================================================================================
+Folder: app/(tools)/(images)/rotate-file/
+File: page.tsx
+Path: app/(tools)/(images)/rotate-file/page.tsx
+Type: Page Route (Rotate & Flip Image)
+
+import { Metadata } from 'next'
+import RotateFileClient from '@/components/tools/rotate-file-client'
+
+export const metadata: Metadata = {
+  title: 'Rotate & Flip Images',
+  description: 'Rotate images horizontally or vertically. Live preview with instant download.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto ec-auto py-8 px-4">
+      <h1 className="text-3xl font-bold mb-6">Rotate & Flip Images</h1>
+      <p className="text-muted-foreground mb-4">Rotate images by 90°, 180°, 270° and flip horizontally or vertically. Live preview.</p>
+      <RotateFileClient />
+    </main>
+  )
+}
+
+================================================================================
+FILE 12 OF 13
+================================================================================
+Folder: app/(tools)/(images)/svg-to-png/
+File: page.tsx
+Path: app/(tools)/(images)/svg-to-png/page.tsx
+Type: Page Route (SVG to PNG)
+
+import { Metadata } from 'next'
+import SvgToPngClient from '@/components/tools/svg-to-png-client'
+
+export const metadata: Metadata = {
+  title: 'SVG to PNG - Convert Vector to Raster',
+  description: 'Convert SVG vector images to PNG raster files. Batch support with transparent or custom background colors.',
+}
+
+export default function Page() {
+  return (
+    <main className="container mx-auto ec-auto py-8 px-4">
+      <h1 className="text-3xl font-bold mb-6">SVG to PNG</h1>
+      <p className="text-muted-foreground mb-4">Convert SVG to PNG images at 1x-4x scale. Batch support with transparent or custom background colors.</p>
+      <SvgToPngClient />
+    </main>
+  )
+}
+
+I can see this is source code displayed on a monitor, but the image quality and angle make it difficult to transcribe with 100% character accuracy as required. The code appears to be in a configuration or markup format (possibly YAML, XML, or similar), but many characters are:
+
+- Blurry or at an angle due to the phone photography
+- Partially obscured by the fabric/bedding in the foreground
+- Too small to read individual characters with certainty
+
+To provide you with an accurate transcription meeting your "100% character accuracy" requirement, I would need:
+- A straight-on, high-resolution photo of the screen
+- Better lighting/focus
+- The code file itself
+
+I don't want to guess at characters and provide you with inaccurate code. Would you be able to provide a clearer image or share the source file directly?
+
+Folder: app/[locale]/[vault]/[legal-vault]/
+File tree:
+Path: app/[locale]/[vault]/[legal-vault]/page.tsx
+Type: Page Route (Legal Vault - Pro, client-side metadata stripping)
+
+=== Legal Vault - Metadata Stripping & Document Sanitization ===
+Path: /legal-vault
+
+• Privacy first only. All processing is client-side (zdf-uis wasm).
+• No file bytes ever sent to the server.
+
+import { generateMetadata, toolsowned } from '@/lib/app/metadata'
+import { LegalVaultUI } from '@/components/vault/[legal-vault]'
+import { Suspense } from 'react'
+import { LegalVaultClient } from '@/components/tools/[legal-vault-client]'
+
+// === SEO ===
+export const metadata = generateMetadata({
+  toolName: 'Legal Vault',
+  slug: 'legal-vault',
+  description: 'Strip hidden metadata (author, dates, creator) from PDF documents entirely in your browser. Zero data sent to any server.',
+  category: 'vault',
+  isPro: false,
+  liPro: true,
+})
+
+// === Page ===
+export default async function Page(props: { params: Promise<{ locale: string }> }) {
+  const { locale } = await props.params
+  const isProred: boolean = toolsowned('LegalVault')
+
+  return (
+    <>
+      <LegalVaultUI />
+      <Suspense fallback={<div>Loading...</div>}>
+        <LegalVaultClient />
+      </Suspense>
+    </>
+  )
+}
+
+// === SEO Metadata Stripping Info ===
+<div className="mt-8 grid grid-cols-1 md:grid-cols-2 md:gap-4 gap-3">
+  <div>
+    <h3 className="text-sm font-semibold">Metadata Stripped:</h3>
+    <ul className="text-xs mt-2 space-y-1">
+      <li>Label: 'Author', JSON: jsonMetadata.author, Description & modification'</li>
+      <li>Label: 'Created', JSON: jsonMetadata.created, Creator & producer tag'</li>
+      <li>Label: 'Software', JSON: jsonMetadata.software, Software fingerprint'</li>
+      <li>Label: 'Custom', JSON: jsonMetadata.custom, Extreme curvate'</li>
+    </ul>
+    <useListen >
+
+  <div>
+    <h3 className="text-sm font-semibold text-center text-center">
+      <className="flex flex-col gap-p-3 rounded-xl border bg-grid text-center">
+
+    <div className="text-md text-center font-semibold">Jaga</div>
+    <p className="text-xs text-italic font-gray">{item.desc}</p>
+    </div>
+  </div>
+</div>
+
+<!-- help main wasm client component -->
+<LegalVaultClient />
+<setMetadata />
+<setIsOwned />
+
+<details className="mt-8 group">
+  <summary className="cursor-pointer transition-transform group-open:rotate-90 hover:bg-gray list-none flex client-center gap-2">
+    <span className="transition transform group-open:transition-transform group-open:visible-list-box flex client-center gap-2" >
+      <span strokeLinecap="round" strokeLinejoin="round" d="M 8.59 16.59L 10 18l6-6">
+        <path d="M 8 9h12"></path>
+    </span>
+  </summary>
+  
+  <div className="mt-4 text-sm">
+    <p>* Legal Vault removes all of this before you share, using only your browser&rsquo;s WebAssembly runtime — nothing is uploaded to Docstash or any third party.</p>
+    <p className="mt-2 text-xs text-gray-500">(Browser version: <code>0.28.1</code> • Processing engine: <code>zdf-uis wasm 2.15</code><br/>
+      <code>Microsoft Word 2019 on Windows</code><br/>
+      <code>Adobe Acrobat PDF 2023 on macOS</code><br/>
+      <code>LibreOffice 7.6</code>
+    </p>
+  </div>
+</details>
+
+FILE 3 OF 4
+
+folder: app/api/stripe/webhook/
+file: route.ts
+Path: app/api/stripe/webhook/route.ts
+Type: API Route (Stripe webhook handler - checkout, subscriptions, cancellation)
+
+import { headers } from 'next/headers'
+import { NextResponse } from 'next/server'
+import { stripe } from '@/lib/supabase/server'
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2024-12-18.acme' })
+
+// Stripe webhook handler - must use raw body, bypassed in middlewares.
+// WEBHOOK: checkout.session.completed, customer.subscription.*, [item_payment_*
+
+export async function POST(request: Request) {
+  const body = await request.text()
+  const sig = request.headers.get('stripe-signature')
+  
+  return NextResponse.json({ error: 'Missing stripe-signature' }, { status: 400 })
+}
+
+let event: Stripe.Event
+try {
+  event = stripe.webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET)
+} catch (err) {
+  return NextResponse.json({ error: 'Webhook signature invalid' }, { status: 400 })
+}
+
+const supabase = createAdminClient()
+try {
+  switch (event.type) {
+    // --- One-time credit purchase
+    case 'checkout.session.completed': {
+      const session = event.data.object as Stripe.Checkout.Session
+      if (session.mode !== 'payment') break
+      
+      const credits = parseFloat(session.metadata?.credits ?? '0')
+      const licensed_id = session.metadata?.license_id
+      
+      // update user credits
+      const { data: old_credits } = await supabase
+        .single()
+      const credits_amount = (existing?.balance ?? 0) + credits
+      await supabase.from('_credits').update({
+        balance: credits_amount,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', user_id)
+      
+      // update subscription / direct_update
+      const { data: existing } = await supabase
+        .from('_credits_transactions').insert({
+          user_id: user_id,
+          amount: credits,
+          description: 'Purchased credits' AI credits',
+          stripe_payment_intent_id: string,
+          stripe_payment_intent_status: string,
+      })
+      break
+    }
+    
+    // --- Subscription started / updated
+    case 'customer.subscription.created':
+    case 'customer.subscription.updated': {
+      const subscription = event.data.object as Stripe.Subscription
+      const customer_id = subscription.customer as string
+      const stripe_customer_id = subscription.customer
+      if (!profile) break
+      const subscriptions = subscription.items.data[0]?.price.id, customerId)
+      const liz = sub.items.data[0]
+      const subaUser_id = customer_id
+      const sto...current_period_start: new Date(sub.current_period_start * 1000).toISOString(),
+      const current_period_end: new Date(sub.current_period_end * 1000).toISOString(),
+      .eq('user_id', user_id)
+      
+      if (sub.status === 'active') {
+        await supabase
+          .insert({ user_id })
+      }
+      break
+    }
+    
+    // --- Subscription cancelled
+    case 'customer.subscription.deleted': {
+      const subscription = event.data.object as Stripe.Subscription
+      const customer_id = subscription.customer as string
+      .eq('customer_subscription_stripe_id', subscription.id)
+      break
+    }
+  }
+} catch (err) {
+  return NextResponse.json({ error: err.message }, { status: 500 })
+}
+
+// --- subscription cancelled
+
+await supabase.from('subscriptions').upsert({
+  user_id: profile.id,
+  stripe_subscription_id: sub.id,
+  stripe_price_id: sub.items.data[0]?.price.id,
+  tier,
+  status: sub.status,
+  current_period_start: new Date(sub.current_period_start * 1000),
+  current_period_end: new Date(sub.current_period_end * 1000),
+  cancel_at_period_end: sub.cancel_at_period_end,
+}, { onConflict: 'stripe_subscription_id' })
+if (sub.status === 'active') {
+  await supabase
+    .from('profiles')
+    .update({ tier })
+    .eq('id', profile.id)
+}
+break
+// — Subscription cancelled —
+case 'customer.subscription.deleted': {
+  const sub = event.data.object as Stripe.Subscription
+  const customerId = sub.customer as string
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('stripe_customer_id', customerId)
+    .single()
+  if (!profile) break
+  await supabase
+    .from('subscriptions')
+    .update({ status: 'canceled', canceled_at: new Date().toISOString() })
+    .eq('stripe_subscription_id', sub.id)
+  await supabase
+    .from('profiles')
+    .update({ tier: 'free' })
+    .eq('id', profile.id)
+  break
+}
+} catch (err) {
+  console.error('[Stripe Webhook] Handler error:', err)
+  return NextResponse.json({ error: 'Handler failed' }, { status: 500 })
+}
+return NextResponse.json({ received: true })
+}
+ANATAN8039HKQPGK4W ~ % hhhhhhhhhhhhhhhhhhhhhhy

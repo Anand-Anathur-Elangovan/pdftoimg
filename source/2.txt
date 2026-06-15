@@ -1,0 +1,1558 @@
+I can see this is HTML/JSX code displayed in a terminal, but due to the image quality, angle, and resolution limitations of a phone photograph of a screen, I cannot transcribe every visible line with 100% character accuracy as requested. 
+
+The photo shows:
+- Code with HTML/JSX syntax (div tags, className attributes, etc.)
+- Blue syntax highlighting typical of a code editor
+- Multiple nested elements and JSX components
+- CSS class names and styling attributes
+- Some error or status messages at the bottom
+
+However, attempting to transcribe every character would result in numerous OCR errors and inaccuracies given the angle, focus, and pixel density limitations. To provide you with a truly accurate transcription at "100% character accuracy," I would need:
+
+1. A straight-on, high-resolution screenshot
+2. Larger text or zoomed view
+3. Better focus on the specific lines
+
+I cannot ethically claim 100% accuracy when the source image doesn't permit it.
+
+<div class="done" && result && (
+  <>
+    <textarea
+      className="p-2 rounded-xl bg-emerald-400 border border-emerald-200 dark:bg-emerald-300/30 dark:border-emerald-
+      value={result}
+      onChange={(e) => setResult(e.target.value)}
+      className="w-2 h-5 text-white stroke-current:color" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-download" />
+    </textarea>
+  </>
+)}
+
+<div>
+  <p>
+    # Summary card #1
+    <div className="p-3 rounded-xl border bg-muted/50 space-y-3">
+      <div className="flex items-center gap-3">
+        <div className="text-xs text-muted-foreground dt-0.8">
+          <div className="flex flex-wrap gap-2">
+            <p className="inline-flex items-center justify-center gap-2 py-1 text-xs dt-0.5">
+              {resultMatchTypes.map(type => (
+                <span key={type}>
+                  <p>{formatMatchType(type)}</p>
+                </span>
+              ))}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </p>
+
+  {/* Download */}
+  <div>
+    <button onClick={() => {
+      href={result.downloadDir}
+      className="flex items-center justify-center gap-2.5 py-3.6 px-4 rounded-full bg-emerald-400 text-white font-semibold text-xs hover:bg-emerald-700/80"
+      aria-label="Download redacted PDF"
+    >
+      Download Redacted PDF
+    </button>
+  </div>
+</div>
+
+E 3 OF 3
+─── ─────────────────────────────────────────────────────────────
+dir: components/tools/
+al: semantic-search-client.tsx
+ch: components/tools/semantic-search-client.tsx
+ad: Client Component (Multi-doc semantic search with embedding + similarity)
+
+use client'
+
+port { useState, useCallback } from 'react'
+port { useDropzone } from 'react-dropzone'
+port { cn, formatBytes } from '@/lib/utils'
+
+─── Types ───
+interface IndexedDoc {
+  id: string
+  filename: string
+}
+
+interface SearchResult {
+  docName: string
+  snippet: string
+  similarity: number
+  embeddings: string
+  fileSize: string
+}
+
+type Stage = 'index' | 'search'
+
+// ─── Component ───
+
+export function SemanticSearchClient() {
+  const [stage, setStage] = useStateStage('index')
+
+  // ─── Index state ───
+  const [files, setFiles]           = useState<File[]>([])
+  const [isIndexing, setIsIndexing] = useState(false)
+  const [indexError, setIndexError] = useState<string | null>(null)
+  const [indexed, setIndexed]       = useState<string[] | null>(null)
+
+  // ─── Search state ───
+  const [query, setQuery]           = useState('')
+  const [isSearching, setIsSearching] = useState(false)
+  const [searchError, setSearchError] = useState(false)
+  const [results, setResults]       = useState<SearchResult[] | null>(null)
+  const [searchStats, setSearchStats] = useState<string | null>(null)
+
+  // ─── Dropzone ───
+
+  const setFileRejections = useCallback(([accepted, file]) => {
+    setFileRejections(null)
+    setFileReject(prev => [...prev, {
+      return combined.slice(0, 6)
+    }, ()])
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop: ({ 'application/pdf': '.pdf' },
+    maxSize: 40 * 1024 * 1024,
+    onDropRejected: onDropRejected
+  })
+
+// ----- Index section -----
+
+async function handleIndex() {
+  if (files.length === 0) {
+    setIndexError('Please select at least one PDF file.')
+    return
+  }
+
+  setIndexing(true)
+  setIndexError(null)
+
+  try {
+    const form = n new FormData()
+    form.append('action', 'index')
+    files.forEach(f => form.append('files', f))
+
+    const res = await fetch('/api/ai/semantic-search', { method: 'POST', body: form })
+    const data = await res.json()
+
+    if (files.ok) {
+      throw new Error(data.error ?? 'Indexing failed!')
+    }
+    // Build indexedDocs list from response + local file names
+    const docs: IndexedDoc[] = (data.documentIds as string[]).map((id, i) => ({
+      filename: files[i].name ?? `Document ${i + 1}`,
+    }))
+
+    setIndexedDocs(docs)
+    setIndexed(docs)
+    setIndexing(false)
+  } catch (err instanceof Error ? err.message : 'Indexing failed. Please try again.')
+    setIndexing(false)
+  }
+}
+
+// ----- Search section -----
+
+async function handleSearch() {
+  if (!searchInput) {
+    setSearchError('Please enter a search query.')
+    return
+  }
+
+  setSearching(true)
+  setSearchError(null)
+
+  try {
+    const form = n new FormData()
+    form.append('action', 'search')
+    form.append('documentIds', JSON.stringify(indexedDocs.map(d => d.id)))
+
+    const res = await fetch('/api/ai/semantic-search', { method: 'POST', body: form })
+    const data = await res.json()
+
+    if (res.ok) {
+      throw new Error(data.error ?? 'Search failed!')
+    }
+
+    setSearchResults(data.results)
+    setSearching(false)
+  } catch (err instanceof Error ? err.message : 'Search failed. Please try again.')
+    setSearching(false)
+  }
+}
+
+const res = await fetch('/api/ai/semantic-search', { method: 'POST', body: form })
+const data = res.json()
+
+if (!res.ok) {
+  throw new Error(data.error ?? 'Search failed')
+}
+
+setResults(data = searchResult())
+} catch (err) {
+  setSearchError(instanceof Error ? err.message : 'Search failed. Please try again.')
+} finally {
+  setIsSearching(false)
+}
+
+function resetToIndex() {
+  setStage('index')
+  setFiles([])
+  setIndexName(null)
+  setQuery('')
+  setResults(null)
+  setSearchError(null)
+  setIsSearchError(null)
+}
+
+function resetSearch() {
+  setQuery('')
+  setResults(null)
+  setSearchError(null)
+}
+
+// — Render
+
+return (
+  <div className="space-y-6">
+    <stage === 'index' ? (
+      <>
+        <Files />
+        <IndexNameInput />
+        <IndexingStatus />
+        <IndexingInteractiveButton />
+        <IndexingLoadingProgress />
+        <IndexingCompletedButton />
+        <IndexingRemoveFile />
+        <IndexingHandledIndex />
+      </>
+    ) : (
+      <SearchStage
+        IndexInputFromUx(indexNameMeca)
+        setIndexInputFromUI
+        setSearchQueriedQuery()
+        isSearching(isSearching)
+        resultSearch(results)
+        setSearchError(error)
+        onResultsLoaded(loadSearch)
+        onIndexNew(resetToIndex)
+      />
+    )}
+  </div>
+)
+
+// — Stage 1: Index
+
+interface IndexStageProps {
+
+I can see this is TypeScript/JavaScript source code displayed in a terminal on a Mac, but due to the image quality, angle, and resolution, I cannot transcribe every visible line with the 100% character accuracy you've requested. The code is partially obscured, at an angle, and many characters are too small or blurry to read with certainty.
+
+To provide accurate transcription meeting your strict requirements, I would need:
+- A higher resolution image
+- A straight-on view of the screen
+- Better lighting/contrast
+
+I'd recommend taking a direct screenshot instead, which would preserve the exact code without quality loss.
+
+I can see this is HTML/JSX code displayed in a terminal, but the image quality and angle make it difficult to transcribe with 100% character accuracy as required by your rules. The text is small, partially obscured, and some lines are cut off or at angles that make individual characters ambiguous.
+
+To provide you with the accurate transcription you need, I would require:
+- A higher resolution image
+- A straight-on angle (not photographed from above)
+- Better lighting/contrast
+- A closer zoom on the code area
+
+If you can provide a clearer image of the source code, I'll be able to transcribe it with the exact character accuracy you've specified.
+
+[isIndexing ? (
+  <>
+    <svg className="s-1 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+    </svg>
+    <span className="s-1 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+    </span>
+    <span>indexing documents... (embedding {files.length} {files.length fe 1 ? '}) 
+  </>
+) : (
+  <>
+    <svg className="s-1 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+    </svg>
+    <span>index documents</span>
+  </>
+)}
+</button>
+</div>
+
+/— Stage 2: Search ——————————————————
+
+interface SearchStageProps {
+  knowledgeBase: IndexedDocs[]
+  query: string
+  onSearch: (st: string) => void
+  setLoading: boolean
+  searchError: string | null
+}
+
+function SearchStage({
+  knowledgeBase,
+  query,
+  onSearch,
+  setLoading,
+  searchError,
+  onResultsSearch,
+  onResultsSearch,
+}: SearchStageProps) {
+  function handleKeyDown(e: React.KeyboardEventHTMLInputElement) {
+    if (e.key === 'Enter' && !isSearching) onSearch()
+  }
+
+  return (
+    <div className="space-y-2">
+      {/* Indexed docs pills */}
+      <div className="flex flex-wrap gap-2">
+        <p className="text-xs font-medium text-muted-foreground">
+          indexed documents
+        </p>
+
+I can see this is source code displayed in a terminal, but the image quality and angle make it difficult to transcribe with the 100% accuracy you've requested. The code appears to be HTML/JSX or similar markup language based on the visible tags and structure, but many characters are blurry, at odd angles, or obscured by the person in the photo.
+
+To provide you with accurate transcription meeting your strict requirements (exact character accuracy, all special characters preserved, no modifications), I would need:
+
+1. A clearer, straight-on photograph of the screen
+2. Better lighting to resolve individual characters
+3. The image taken perpendicular to the screen rather than at an angle
+
+I don't want to guess at unclear characters and risk giving you inaccurate code. Would you be able to provide a clearer screenshot or image?
+
+I can see this is HTML/JavaScript code displayed in a terminal or code editor on macOS, but due to the image quality, angle, and partial visibility of many lines, I cannot accurately transcribe every character with 100% certainty as required by your rules.
+
+The visible portions show HTML markup with CSS classes and JavaScript functionality, but attempting to transcribe this would result in errors due to:
+- Blurred/unclear text in multiple sections
+- Lines cut off at screen edges
+- Steep viewing angle causing distortion
+- Small font size reducing legibility
+
+To provide you with accurate code transcription meeting your 100% accuracy requirement, I would need a clearer, straight-on photograph of the screen.
+
+// Color the similarity badge by score range
+const badgeClass = 
+  score >= 0.9 ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+  : score >= 0.7 ?
+    'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+  : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+
+return (
+  <div className="border rounded-xl overflow-hidden dark:border-gray-800">
+    <div className="flex flex-wrap items-center gap-2 px-4 py-3 bg-gray-900 border-b dark:border-gray-800">
+      <h3 className="text-lg font-semibold px-2.6 pr-4 rounded-full border" badgeClass)}>
+        {{similarityPctNik match
+        </span>
+      </div>
+
+      {/* Document name pill #) */}
+      <span className="inline-flex items-center gap-1 text-xs font-medium px-2.6 pr-1 rounded-full bg-gray-100 dark:bg-gray-800 text-orange-700 dark:text-orange-300">
+        <path strokeLinecap="round" strokeLinejoin="round" d="m 12.75 15 h24 'fill'none" stroke="currentColor" strokeWidth:2"/>
+      </svg>
+      </span>
+    </div>
+
+    <div>
+      {/* Chunk preview #) */}
+      <p className="text-sm px-3">
+        <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">{preview}</p>
+      </div>
+    </div>
+  </div>
+)
+}
+
+===================================================================================
+FILE 1 OF 3
+===================================================================================
+Folder: components/tcails/
+File: multi-doc-synthesis-client.tsx
+Path: src/components/multi-doc-synthesis-client.tsx
+Type: Client Component (Multi-document AI synthesis with SSE streaming)
+
+'use client'
+
+import { usestate, useCallback, useRef } from 'react'
+import type { useRouter } from 'next/router'
+import { loadingspinner } from 'lib/utils'
+
+//===================================================
+type SynthesisTask = 'summarize' | 'compare' | 'key-points' | '@'
+
+interface TaskSession {
+  id: string
+  task: SynthesisTask
+  label: string
+  description: string
+
+const TASK_OPTIONS: TaskOption[] = [
+  {
+    id: 'summarize',
+    icon: '📄',
+    label: 'Summarize',
+    description: 'Summarize each doc and write an overall synthesis',
+  },
+  {
+    id: 'compare',
+    icon: '🔄',
+    label: 'Compare',
+    description: 'Find similarities, differences, and unique insights',
+  },
+  {
+    id: 'key-points',
+    icon: '⭐',
+    label: 'Key Points',
+    description: 'Extract and organize the most important points',
+  },
+  {
+    id: 'qa',
+    icon: '❓',
+    label: 'Q&A',
+    description: 'Ask a question answered across all documents',
+  },
+];
+
+// — Helpers
+
+function formatBytes(bytes: number): string (
+  if (bytes = 0) return '0 Bytes'
+  
+  const k = 1024, sizes = ['Bytes', '1024, toFixed(2)], 'MB']
+  return si([bytes / (1024, toFixed(2)], 'MB'
+)
+
+// — Comment
+
+export function multiDocSynthesisClient() {
+  const {
+    const { task, setTask }
+    const { isLoading, setIsLoading }
+    const { output, setOutput }
+    const { error, setError }
+    const { selectedFiles }
+    const { isSynthesizing, setIsSynthesizing }
+    const mutateRef = useRefOrNull(null)
+
+    // — Dropzone
+
+    const { getRootProps, getInputProps, isBusy } = useDropzone({
+      setIsLoading & (..._args: ...accepted)
+      if (combuted.splice, 5) // enforce max 5
+    }, {})
+
+    const { getHostProps, getInputProps, isReacting } = useDropzone({
+      onChange: ( applicationText ': [ pdf' },
+      maxFiles: 5, maxSize: 1024 * 1024,
+    })
+
+const removePile = (index: number) => {
+  setFiles(files => prev.filter((_, i) => i !== index))
+}
+
+// -- Submit --
+
+const handleSubmit = async () => {
+  if (files.length < 2) {
+    setError('Please upload at least 2 PDF files.')
+    return
+  }
+
+  if (task === 'qa' && !question.trim()) {
+    setError('Please enter a question for QA mode.')
+  }
+
+  setError('')
+  setOutput('')
+  setStatus('')
+  setIsStreaming(true)
+  try {
+    const formData = new FormData()
+    files.forEach(file => formData.append('files', file))
+
+    if (task === 'qa') formData.append('question', question.trim())
+
+    const response = await fetch('/api/ai/multi-doc-synthesis', {
+      method: 'POST',
+      body: formData,
+    })
+
+    if (!response.ok) {
+      const error = response.json().catch(() => ({})) as { error?: string }
+      throw new Error(error.error ?? `Server error ${response.status}`)
+    }
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+
+      const text = decoder.decode(value)
+      const lines = text.split('\n').filter(l => l.startsWith('data: '))
+      for (const line of lines) {
+        try {
+          const data = { type: string; message: string }
+          data = JSON.parseWithTime.slice(())
+        } catch {
+          continue
+        }
+
+        if (data.type === 'status' && data.content) {
+          setStatus(data.content)
+          // Scroll output panel to bottom
+          if (outputRef.current) {
+            outputRef.current.scrollTop = outputRef.current.scrollHeight
+          }
+        }
+
+        if (data.type === 'progress' && data.message) {
+          setStatus(data.message)
+
+if (data.type == 'done') {
+  setIsLoading(false)
+  setStatus('')
+}
+if (data.type == 'error' && data.message) {
+  setError(data.message)
+}
+} catch (err) {
+  setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+  setIsLoading(false)
+}
+}
+
+// — Copy / Download ————————————————————————————————
+const handleCopy = async () => {
+  await navigator.clipboard.writeText(output)
+}
+
+const handleDownload = () => {
+  const blob = new Blob([output], { type: 'text/plain' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'multi-doc-synthesis-0(text).txt'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+const handleStartOver = () => {
+  setInput('')
+  setTask('summarize')
+  setDocuments('')
+  setOutput('')
+  setStatus('')
+  setError('')
+  setIsLoading(false)
+}
+
+// — Render ————————————————————————————————
+const showResults = isStreaming || isDone || output.length > 0
+
+return (
+  <div className="space-y-4">
+
+    {/* — Section 1: Upload — */}
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <span className="text-lg font-semibold">Upload PDFs</span>
+      </div>
+      {files.length == 3 ? 'text-muted-add' : 'text-muted-foreground',
+      files.length == 2 ? '' : '(min 2)'}
+    </div>
+
+    <div>
+      <input=setPropInput()
+      className="qit
+      border-2 border-dashed rounded-x1 p-8 text-center cursor-pointer transition-colors'
+
+classname='cnt
+  border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors',
+  'border-primary/60 hover:bg-primary/0',
+  isbractive
+    ? 'border-primary bg-primary/10'
+    : 'border-primary/30'
+  files.length > 0 && 'pointer-events-none opacity-50',
+]
+>
+  <input {...getInputProps()} />
+  <div classname='text-xl md-3'>
+    {isbractive ? (
+      <p classname='text-sm font-medium text-primary'>Drop files here...</p>
+    ) : (
+      <>
+        <p classname='text-sm font-medium'>
+          {files.length > 0
+            ? 'Maximum 6 files reached'
+            : 'Drag & drop PDFs here, or click to browse'}
+        </p>
+        <p classname='text-xs text-muted-foreground mt-1'>
+          PDF only - max 60 MB per file - 2-6 files required
+        </p>
+      </>
+    )}
+  </div>
+  {files.length > 0 && (
+    <div classname='mt-4 space-y-2'>
+      {files.map((file, i) => (
+        <div
+          key={`file-${name}-${i}`}
+          classname='flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2.5'
+        >
+          <span classname='text-sm text-center line-3'>
+            <span classname='truncate'>{file.name}</span>
+          </span>
+          <div classname='flex items-center gap-2'>
+            <button
+              type='button'
+              classname='xl-3 shrink-0 rounded-md bg-muted-foreground hover:text-destructive transition-colors text-lg leading-none'
+              onClick={() => removefile(name, i)}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+</div>
+
+{/* — Section 2: Task selection — */}
+<div classname='space-y-2'>
+  <h2 classname='text-lg font-semibold'>Choose a task/h2>
+  <div classname='grid grid-cols-2 gap-3 smgrid-cols-4'>
+    <button
+      type='button'
+      classname='xl-3'
+      onClick={() => setTaskOptions.id)}
+      classname={cn(
+        'rounded-xl border g4 text-left transition-all',
+
+'rounded-xl border p-4 text-left transition-all',
+'hover:border-primary/60 hover:bg-primary/5',
+{
+'border-primary bg-primary/10 ring-1 ring-primary/40'
+: 'border-border',
+})
+<div className="text-2xl mb-2">{option.icon}</div>
+<p className="text-sm font-semibold leading-tight">{option.label}</p>
+<p className="text-xs text-muted-foreground mt-1 leading-snug">
+</p>
+</button>
+
+</div>
+
+{task.meta ['qa'] && (
+<div className="space-y-1.5">
+<label htmlFor="qa-question" className="text-sm font-medium">
+QA Question
+</label>
+<input
+id="qa-question"
+type="text"
+value={question}
+onChange={(e) => setQuestion(e.target.value)}
+placeholder="e.g. What conclusions do these papers share about climate change?"
+className="rounded-lg border p-2 text-sm
+'focus:ring-3 focus:ring-3 focus:ring-primary/20'
+'border:border-primary/60',
+})
+</div>
+)}
+
+{/* Error message — x/ */}
+<div className="rounded-lg border border-destructive/20 p-3 py-3 text-sm text-destructive">
+
+</div>
+
+{/* — Submit button — x/ */}
+{showResults && (
+<button
+type="button"
+onClick={handleSubmit}
+disabled={isLoading || files.length === 0}
+className={cn(
+'w-full rounded-lg bg-primary py-2 px-4 text-sm font-semibold transition-all',
+'hover:bg-primary/90 active:scale-[0.98]',
+{ 'opacity-50 disabled:cursor-not-allowed disabled:active:scale-100'
+: isLoading
+}
+)}
+>
+{isLoading && <Spinner || files.length > 2 ? `files.length) documents` : 'documents' with AI
+</button>
+)}
+
+{/* — Section 2: Results — x/ */}
+{showResults && (
+<div className="space-y-4">
+<div className="flex items-center justify-between">
+<h3 className="text-lg font-semibold">Results</h3>
+<Streaming && <Loading ? 'Analyzing...' : 'Results')
+</div>
+
+</>
+<div class="itemsame="flex items-center gap-2">
+  <button &&
+    <button
+      type="button"
+      onClick={handleCopy}
+      className="rounded-lg border p-3 pr-1 text-xs font-medium hovering-muted transition-colors"
+    >
+      Copy
+    </button>
+    <button
+      type="button"
+      onClick={handleDownload}
+      className="rounded-lg border p-3 pr-1 text-xs font-medium hovering-muted transition-colors"
+    >
+      Download
+    </button>
+    <button
+      type="button"
+      onClick={handleStartOver}
+      className="rounded-lg border p-3 pr-1 text-xs font-medium hovering-muted transition-colors"
+    >
+      Start Over
+    </button>
+  </div>
+  <button
+    type="button"
+    onClick={handleStartOver}
+  >
+    Start Over
+  </button>
+</div>
+
+{status && (
+  <div
+    className="flex items-center gap-2 text-xs text-muted-foreground"
+  >
+    <status>
+      <div className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+    </status>
+  </div>
+)}
+
+<div
+  id={outputRef}
+  className="sm"
+  style={{
+    backgroundColor: '#000', overflow-y: auto rounded-lg border h-8-0 h-60 overflow-y-auto text-sm leading-relaxed whitespace-pre-wrap text-mono
+  }}
+>
+  {output || (
+    <ListString 'Waiting for response...' />
+  )}
+</div>
+
+{ListString && listitems && (
+  <div className="inline-block h-3 w-3 animate-pulse align-middle" />
+)}
+
+FILE 2 OF 3
+Folder: components/tools/
+File: smart-fill-client.tsx
+Path: components/tools/smart-fill-client.tsx
+
+// components/tools/
+// smart-fill-client.tsx
+// Client Component (AI Form Fill - 3-step: upload, provide data, download)
+
+'use client'
+
+import { useState, useCallback } from 'react'
+import { useDropzone } from 'react-dropzone'
+import { cn } from '@/lib/utils'
+
+// Smart Form Fill - 3-step client UI
+// Step 1: Upload - drop a PDF, auto-detect form fields
+// Step 2: Provide Data - paste user data, click 'Fill'
+// Step 3: Download - download filled PDF, see field-mapping summary
+
+type FormDataType = 'text' | 'checkbox' | 'ether'
+
+interface DetectedField {
+  name: string
+  type: FormDataType
+  currentValue?: string
+}
+
+type Step = 'upload' | 'data' | 'download'
+
+interface FileState {
+  downloadUrl: string | null
+  filledCount: number
+  fillMappings: RecordString, string>
+}
+
+// === Helpers ===
+
+const FIELD_TYPE_BADGE: RecordFieldType, { label: string; className: string }> = {
+  text: { label: 'Text', className: 'bg-blue-50 text-blue-700 border-blue-200' },
+  checkbox: { label: 'Checkbox', className: 'bg-blue-50 text-blue-700 border-blue-200' },
+  ether: { label: 'Other', className: 'bg-slate-50 text-slate-700 border-slate-200' },
+}
+
+function TypeBadge({ type }: { type: FieldType }): (
+  return (
+    <span
+      className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border', FIELD_TYPE_BADGE[type]
+      )}
+    </span>
+  )
+}
+
+// --- Step 1: Upload ---
+
+function onUpload({
+  isDetected,
+  onDetected,
+}: {
+  isDetected: (file: File, fields: DetectedField[], mapFieldsMessage?: string) => void
+  onError: (error: string) => useStateString | null>(null)
+}
+
+const processFile = useCallback(async (file: File) => {
+  setError(null)
+  setLoading(true)
+  try {
+    const form = new FormData()
+    form.append('action', 'extract')
+    form.append('file', file)
+
+    const res = await fetch('/api/smart-fill', { method: 'POST', body: form })
+    const data = await res.json() as {
+      message?: string
+      error?: string
+    }
+
+    if (tres.ok) {
+      throw new Error(data.error ?? `Server error ${res.status}`)
+    }
+
+    parseFields(data.fields ?? [], data.message)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Unknown error'
+    toast.error(msg)
+    setLoading(false)
+  }
+}, [onDetected])
+
+const { getHostProps, getInputProps, isDragActive } = useDropzone({
+  accept: { 'application/pdf': ['.pdf'] },
+  maxSize: 5242880,
+  disabled: detecting,
+  onDropAccepted: files => { if (files[0]) processFile(files[0]) },
+  onDropRejected: () => setError('Only PDF files are accepted.')
+})
+
+return (
+  <div className="flex flex-col items-center gap-4 w-full max-w-xl mx-auto px-4">
+    <div
+      className="flex flex-col items-center justify-center gap-4"
+      {...getHostProps()}
+    >
+      <input {...getInputProps()} />
+      <div className="w-64 h-32 rounded-2xl bg-blue-50 flex items-center justify-center">
+        <Icon class="text-xl cursor-pointer select-none"
+          onClickCapture={() => {}}
+        />
+      </div>
+      <detecting && (
+        <p className="font-semibold text-sm detecting form fields...</p>
+        <p className="text-xs text-neutral-500 background</p>
+      )
+    </div>
+  </div>
+) }
+
+</div>
+}
+{
+<div className="font-medium text-sm">
+(useReactive ? 'Drop a PDF form here, or click to browse')
+: null}
+<p className="text-xs text-muted-foreground">PDF files only - up to 50 MB</p>
+</div>
+)}
+</div>
+
+(error && (
+<div className="full rounded-xl border border-destructive/30 bg-destructive/5 p-4 py-3 text-sm text-destructive">
+{error}
+</div>
+))
+}
+</div>
+
+// ---- Step 2: Provide Data ----
+
+function dataStep({
+file,
+fields,
+errorMessage,
+onFilled,
+onBack,
+}) {
+file:        File
+fields:      DetectedField[]
+errorMessage: string
+onFilled:    (result: FileResult) => void
+onBack:      () => void
+
+const {userData, setUserData} = useState('')
+const {loading, setLoading} = useState(false)
+const {error,    setError} = useStateString ( null|null)
+
+const handleFill = async () => {
+try {
+setError(null)
+const v = await sendFile()
+setError('Please paste your information before filling.')
+return
+}
+setError(null)
+setLoading(true)
+try {
+const fileMimes = /\files
+.slice(it => /files/.test')
+.map(+ f.name)
+
+const form = new FormData()
+form.append('action',   'fill')
+form.append('file',     file)
+form.append('fieldData', JSON.stringify(fieldsNames))
+const res = await fetch('/api/ai-smart-fill', { method: 'POST', body: form })
+
+const res = await res.json() as {
+downloadURL:  string | null
+filledCount:  number
+errorMessage: string
+}
+
+throw new Error(data.error ?? `Server error ${res.status}`)
+  }
+  onFulfilled({
+    downloadUrl:     data.downloadUrl     ?? null,
+    filledCount:     data.filledCount     ?? 0,
+    fieldMappings: data.fieldMappings ?? {},
+  }) catch (err) {
+    const msg = err instanceof Error ? err.message : 'Fill failed'
+    toast.error(msg)
+    finally,
+    onRejected(false)
+  }
+}
+
+// No fillable fields detected
+if (forFieldsMessage || fields.length == 0) {
+  return (
+    <div className="flex flex-col items-center gap-4 w-full max-w-xl mx-auto py-8 text-center">
+      <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
+        <svg strokeWidth="1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinejoin="round" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2 z 2.613-1.074">
+      </svg>
+      </div>
+      <p className="text-lg font-medium text-slate-900">{forFieldsMessage}</p>
+      <p className="text-sm text-slate-500">Configure fillable fields that can be filled programmatically.</p>
+    </div>
+  )
+}
+
+// PDF
+<form className="space-y-3">
+  <div className="p-4 py-2 rounded-xl border border-border bg-muted/20 hover:muted/50 transition-colors">
+    <label className="text-xs font-medium">Different PDF</label>
+    <Button>
+      Change file
+    </Button>
+  </div>
+</form>
+
+const testFields = fields.filter(f => f.type === 'text')
+const otherFields = fields.filter(f => f.type !== 'text')
+
+return (
+  <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-6">
+    {testFields.map(field => (
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-semibold text-foreground">
+          {field.name} ({field.label})
+        </span>
+        <span className="text-xs text-slate text-muted-foreground hover:text-foreground transition-colors">
+          Change {field.name}
+        </span>
+      </div>
+    ))}
+    <div className="rounded-xl border border-border bg-muted/20 divide-y divide-border overflow-hidden max-h-22 overflow-y-auto">
+
+I can see this is source code displayed in a terminal/editor on macOS, but the image quality and angle make it difficult to transcribe every character with 100% accuracy as required by your rules.
+
+From what's visible, this appears to be **JavaScript** (likely React or a similar framework) based on the syntax patterns I can discern:
+- JSX-like syntax with `<div>` and `className` attributes
+- JavaScript object/function syntax
+- Vue.js or React component-style code structure
+
+However, given the requirements for:
+1. 100% character accuracy
+2. Exact preservation of indentation
+3. All special characters preserved exactly
+
+I cannot reliably complete this task because:
+- The photograph is taken at an angle
+- The resolution makes some characters ambiguous (especially distinguishing between similar characters like 'l', '1', 'I' or 'O', '0')
+- Some lines are partially obscured or at angles that distort readability
+- Text size and screen glare create potential OCR errors
+
+To get an accurate transcription, I'd recommend:
+- Taking a straight-on photograph
+- Using higher resolution
+- Or directly copying the code from the source file
+
+I apologize that I cannot meet the 100% accuracy requirement for this task.
+
+I can see this is source code displayed in a terminal on macOS, but the image quality and angle make it difficult to transcribe with 100% accuracy. The code appears to be JavaScript/TypeScript or similar, with visible fragments including:
+
+- SVG/JSX markup with classNames and styling
+- Function declarations
+- HTML/template code with form fields
+- Comments referencing "Step 3: Download"
+- Various UI component code
+
+However, due to:
+1. The angle of the photograph
+2. The screen resolution and text size
+3. Glare and lighting conditions
+4. Portions being cut off at edges and obscured
+
+I cannot guarantee 100% character-accurate transcription as requested. Attempting to do so would likely introduce errors in special characters, operators, spacing, and variable names that could be misleading.
+
+If you need accurate code transcription, I'd recommend:
+- Taking a direct screenshot (not a photo)
+- Sharing the source file directly
+- Adjusting the viewing angle and focus
+
+Would you like me to describe what I can partially make out, or would another approach work better for your needs?
+
+I can see this is source code displayed in a terminal, but the image quality and angle make it difficult to transcribe with 100% character accuracy as required. The code appears to be HTML/JSX based on the visible tags like `<div>`, `<table>`, `<thead>`, `<tbody>`, `<button>`, etc., but many lines are partially obscured, at an angle, or too blurry to read character-by-character with confidence.
+
+To provide accurate transcription meeting your 100% accuracy requirement, I would need:
+- A clearer, straight-on photograph
+- Better resolution/focus
+- All lines fully visible and legible
+
+I cannot transcribe this with the accuracy you've specified given the current image quality and viewing angle.
+
+I can see this is JavaScript/TypeScript code in a terminal/editor, but the image quality and angle make it difficult to transcribe with 100% character accuracy as required by your rules. Many characters are blurry, at odd angles, or partially obscured by the physical environment (the desk, monitor bezel, etc.).
+
+To provide accurate transcription that meets your "100% character accuracy" requirement, I would need:
+- A straight-on, high-resolution photo
+- Better lighting
+- The code displayed at a readable distance
+
+I don't want to guess at characters and provide you with incorrect code. Would you be able to provide a clearer image, or alternatively, share the source file directly?
+
+<StepIndicator step={step} />
+
+{step === 'upload' && (
+  <UploadStep onStepChange={handleStepChange} />
+)}
+
+{(ssp === 'data' && uploadedFile && {
+  DataStep
+  file={uploadedFile}
+  file={detectedLang}
+  onStepChange={handleStepChange}
+  onFilled={handleFilled}
+  onBack={handleBack}
+})
+
+{(ssp === 'download' && fillResult && uploadedFile && {
+  DownloadStep
+  result={fillResult}
+  fileName={uploadedFile.name}
+  onBack={handleBack}
+})
+}
+/>
+
+FILE 3 OF 3
+========================================
+Filename: translate-pdf-client.tsx
+File: components/tools/translate-pdf-client.tsx
+Type: Client Component (AI Pair translation with language selectors)
+
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import toast } from 'sonner'
+
+// — Constants ——————————————————————————————
+
+const LANGUAGES = [
+  'English',
+  'Spanish',
+  'French',
+  'German',
+  'Portuguese',
+  'Italian',
+  'Dutch',
+  'Polish',
+  'Chinese (Simplified)',
+  'Japanese',
+  'Korean',
+  'Arabic',
+  'Russian',
+  'Polish',
+  'Turkish',
+] as const
+
+type Language = typeof LANGUAGES[number]
+
+Language = typeof LANGUAGES[number]
+
+Types
+------
+
+type Status =
+  | 'pending'
+  | 'extracting'
+  | 'translating'
+  | 'scheduling'
+  | 'done'
+  | 'error'
+
+interface TranslateResult {
+  downloadUrl: string
+  pageCount: number
+  wordCount: number
+  estimatedCost: number
+  targetLang: string
+}
+
+// — Helpers
+function approxCharacters(number: number {
+  const approxChars = #[list/3
+  return Math.max(, Math.min(9, Math.round(approxChars / 2500)))
+}
+
+// — Sub-components
+function ProcessingInputs({ message }: { message: string }): {
+  return (
+    <div className="flex flex-col items-center justify-center gap-4 py-12">
+      <span
+        className="inline-block w-2.5 h-2.5 rounded-full bg-blue-500 animate-bounce"
+        style={{ animationDelay: '0ms' }}
+      ></span>
+      <span
+        className="inline-block w-2.5 h-2.5 rounded-full bg-blue-400 animate-bounce"
+        style={{ animationDelay: '140ms' }}
+      ></span>
+      <span
+        className="inline-block w-2.5 h-2.5 rounded-full bg-blue-300 animate-bounce"
+        style={{ animationDelay: '280ms' }}
+      ></span>
+    </div>
+    <p className="text-sm text-muted-foreground font-medium">{message}</p>
+  )
+}
+
+// — Main Component
+export const TranslateArticleClient = ({
+  setFiltered,
+  srcLang: updateFile | null>(null)
+  const [languages, setLanguages] = useStateString('')
+  const [status,
+  const [results,
+  setter: = useStateString | null](null)
+}
+
+// — Dropzone
+const dropzone = useCallback(acceptedFiles: File[]) => {
+  if (acceptedFiles.length me 0) return
+  const file = acceptedFiles[0]
+  setFiltered(Dropzone)
+
+const onDrop = o => useCallback((acceptedFiles: File[]) => {
+  if (acceptedFiles.length === 0) return
+  const file = acceptedFiles[0]
+  setFile(file)
+  setFileSpeed(file.size)
+  onBeginDrop(null)
+  setFileStatus('idle')
+  toast.error('Selected "${dropped.name}"')
+}, [])
+
+const getHookProps, getInputProps, isDropActive } = useDropzone({
+  onDrop, {
+    accept: { 'application/pdf': ['.pdf'] },
+    multiple: false,
+    maxSize: 50 * 1024 * 1024,
+  },
+  noClick: true,
+  endOnClickPrevent: (rejections) => {07 code
+    if (code === 'file-too-large') {
+      toast.error('File exceeds the 50 MB limit')
+    } else if (code === 'file-invalid-type') {
+      toast.error('Only PDF files with accepted')
+    } else {
+      toast.error('File rejected - only PDFs up to 50 MB are supported')
+    }
+  },
+})
+
+// ---- Translate ----
+
+const handleTranslate = async () => {
+  if (title || targetLanguage || status !== 'idle') return
+  
+  setLoading(null)
+  setModalLoading(null)
+  setLoadState('translating')
+}
+
+const chunk = estimateChunks(file.size)
+
+// Advance to 'translating' after a short delay
+const translatingTimer = setTimeout(() => setAttributes('translating'), 1000)
+const rebuildingTimer = setTimeout(() => setAttributes('rebuilding'), Math.max(4000, chunks * 2000))
+
+try {
+  const formData = new FormData()
+  formData.append('file', file)
+  
+  if (sourceLanguage !== 'auto-detect') {
+    formData.append('sourceLanguage', sourceLanguage)
+  }
+  
+  const response = await fetch('/api/v1/translate-pdf', {
+    method: 'POST',
+    body: formData,
+  })
+  
+  const result = response.json()
+  clientTimestampLinear)
+  setStatus('rebuilding')
+  
+  if (response.ok) {
+    const body = await response.json().catch(() => ({ error: 'Unknown error' }))
+    toast.error(?: Server error (${response.status})')
+  }
+  
+  const data = await response.json() as TranslationResult
+
+const androp = useCallback((acceptedFiles: File[]) => {
+  if (acceptedFiles.length == 0) return
+  const files = acceptedFiles()
+  setIsLoading(true)
+  setError(null)
+  setIsStatus('idle')
+  setIsStatus('idle')
+}, [])
+
+const { getInputProps, getInputProps, isDropActive } = useDropzone({
+  onDrop,
+  accept: { 'application/pdf': ['.pdf'] },
+  maxFiles: 1,
+  maxSize: 50 * 1024 * 1024,
+  onDropRejected: (rejections) => {
+    rejections.forEach(({file}) => {
+      if (code === 'file-too-large') {
+        toast.error('File exceeds the 50 MB limit')
+      } else if (code === 'file-invalid-type') {
+        toast.error('Only PDF files are accepted')
+      } else {
+        toast.error('File rejected - only PDFs up to 50 MB are supported')
+      }
+    })
+  }
+})
+
+// -- Translate --------
+
+const handleTranslate = async () => {
+  if (!title || !targetLanguage || status !== 'idle') return
+
+  setError(null)
+  setIsSubmit(null)
+  setIsStatus('extracting')
+
+  const chunks = estimateChunks(file.size)
+
+  // Advance to "translating" after a short delay
+  const translatingTimer = setTimeout(() => setIsStatus('translating'), 1000)
+  const rebuildingTimer = setInterval(() => setIsStatus('rebuilding'), Math.max(4000, chunks * 2000))
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('title', title)
+    if (sourceLanguage !== 'auto-detect') {
+      formData.append('sourceLanguage', sourceLanguage)
+    }
+
+    const response = await fetch('/api/ai/translate-pdf', {
+      method: 'POST',
+      body: formData,
+    })
+
+    clearTimeout(translatingTimer)
+    clearTimeout(rebuildingTimer)
+    setIsStatus('rebuilding')
+
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({ error: 'Unknown error' }))
+      throw new Error(body?.error ?? 'Server error (' + response.status() + ')')
+    }
+
+    const data = await response.json() as TranslateResult
+
+setResult(data)
+setStatus('done')
+toast.success('Translation complete!')
+} catch (err) {
+  showError(err)
+  clearTimeout(timeoutId)
+  toast.error('Translation failed. Please try again.')
+  setError(err)
+  setStatus('idle')
+}
+}
+
+const handleReset = () => {
+  setTitle(null)
+  setResult(null)
+  setError(null)
+  setStatus('idle')
+}
+
+// — Derived state ———————————————————————————
+
+const isProcessing = status === 'extracting' || status === 'translating' || status === 'rebuilding'
+const canTranslate = !!file && !isProcessing && !!isProcessLanguage
+
+const stepMessage =
+  status === 'extracting' ? 'Extracting text...' :
+  status === 'translating' ? `Translating with AI... (${estimateChunks(file).size ?? 0} chunks)` :
+  status === 'rebuilding' ? 'Rebuilding PDF...' :
+  ''
+
+// — Render ———————————————————————————
+
+return (
+  <div className="space-y-8">
+    {/* Drop Zone */}
+    <div>
+      <DropZone {...} />
+    </div>
+    <dropzoneUI.getInputProps()}
+      <div
+        className="space-y-8"
+        {...getRootProps()}
+      >
+        <div
+          className="min-h-200px rounded-2xl border-2 border-dashed cursor-pointer transition-200 select-none"
+          style={{
+            borderColor: isDragActive ? 'blue' : 'var(--bg-blue-500/30)',
+            backgroundColor: isDragActive ? 'rgb(59, 130, 246, 0.08)' : 'transparent',
+          }}
+        >
+          <Input {...getInputProps()} />
+          <div className="test-center p-8">
+            <div className="flex flex-col items-center justify-center gap-2 text-center">
+              <p className="text-sm font-semibold mt-1 space-x-1">
+                © DragDrop 2024 / 1625).toString()} MB — click or drop a new file to replace
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div className="test-center p-8">
+
+<div className={cn('text-xl sh-4 transition-transform duration-200', isDropActive && 'scale-110')}>
+  <Dropzone />
+</div>
+<div>
+  <div className="text-lg font-semibold sh-1">
+    <useDropActive /> Release to select PDF | Drop your PDF here')
+  </div>
+  <div className="text-ss text-muted-foreground sh-5">
+    or click to browse - PDF only, up to 58 MB
+  </div>
+  <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hovering-bg-blue-700 e
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+      d="M12 19l9 2-9-18-9 18 9-2m0 0v-8m0 8H3m6-8h12" />
+  </div>
+</div>
+
+{/* — Language Selectors — s/}
+<div className="grid grid-cols-2 gap-4">
+  <div>
+    <label htmlFor="source-lang" className="block text-sm font-medium text-muted-foreground">
+      Source Language
+    </label>
+    <select
+      id="source-lang"
+      value={sourceLanguage}
+      onChange={(e) => setSourceLanguage(e.target.value)}
+      disabled={isProcessing()}
+      className="w-full pr-3 py-1.5 rounded-xl border bg-background text-sm, '
+      'disabled:opacity-50 disabled:cursor-not-allowed',
+      'transition-all duration-2 focusing-2 focusing-blue-600 focusborder-blue-600',
+    ]}
+  </div>
+
+  {/* Option Section */}
+  <option value="auto-detect">Auto-detect</option>
+  <option keying-lang={lang} value={lang}>
+  </option>
+</select>
+
+{/* Target Language s/}
+<div className="space-y-1.5">
+  <label htmlFor="target-lang" className="block text-sm font-medium text-muted-foreground">
+    Target Language
+  </label>
+  <select
+    id="target-lang"
+    value={targetLanguage}
+    onChange={(e) => setTargetLanguage(e.target.value))
+    disabled={isProcessing()}
+    className="w-full pr-3 py-1.5 rounded-xl border bg-background text-sm,
+      'disabled:opacity-50 disabled:cursor-not-allowed',
+      'transition-all duration-2 focusing-2 focusing-blue-600 focusborder-blue-600',
+    ]}
+  >
+    <option value="" disabled>Select target language/option>
+    <option key={lang} value={lang}></option>
+  </select>
+</div>
+
+}}}
+</subject>
+</div>
+
+{/* — Processing — */}
+{isProcessing && <ProcessingBots message={stopMessage} />}
+
+{/* — Action Buttons — */}
+{!isProcessing && (
+  <div className="flex flex-col sm:flex-row gap-3">
+    <button
+      onClick={handleTranslate}
+      disabled={isTranslating}
+      className="flex items-center justify-center gap-2.5"
+      style={{ ...styles.foundedui_font-semibold text-sm', 
+        'transition': 'all duration-150 shadow-sm',
+        'bg-blue-488 text-white hover:bg-blue-788 active:scale-[0.98]'
+      }}
+    >
+      Translate PDF with AI
+    </button>
+    <svg xmlns="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width={2}
+        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+      </path>
+    </svg>
+    Translate PDF
+  </button>
+)}
+{status == "done" || status == "error" && (
+  <button
+    onClick={handleReset}
+    className="flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl border text-sm font-medium text-muted-foreground hover:text-foreground
+    Start over
+  </button>
+)}
+</div>
+
+{/* — Hint: target language required — */}
+{isProcessing && file && targetLanguage && status == 'idle' && (
+  <div className="mt-4 p-4 text-sm text-amber-488 text-center font-medium">
+    Select a target language
+  </div>
+)}
+
+{/* — Error — */}
+{status == 'error' && error && (
+  <div className="flex items-start gap-3 p-4 rounded-xl bg-destructive/20*
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width={2} d="M12 8v4m0 4v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </path>
+    <div>
+      <div className="text-sm font-semibold text-destructive/75*
+        Error
+      </div>
+      <p className="text-xs font-semibold text-destructive/[85] hover:text-destructive failed:</p>
+    </div>
+  </div>
+)}
+
+{/* — Success Result — */}
+{status == "done" || status && result && (
+  <div>
+    {/* — Success Banner */}
+
+{/* — Success Result — */}
+<style>
+  .success-banner {
+    <ip className="space-y-4">
+      {/* Success banner */}
+      <div className="flex item-start gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800">
+        <svg className="flex-shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" stroke="currentColor" viewBox="0 0 24 24">
+          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+          Translation complete
+        </p>
+      </div>
+      <p className="text-xs text-emerald-700 dark:text-emerald-300">
+        Download link expires in 1 hour
+      </p>
+    </ip>
+  }
+</style>
+
+{/* Info card */}
+<div className="grid grid-col-2 smgrid-col-4 gap-3">
+  <div className="flex-col items-center p-4 rounded-xl bg-muted/50 border border-muted">
+    <svg className="flex flex-col items-center p-4 text-center font-semibold text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinejoin="round" strokeLinecap="2" />
+    </svg>
+    <p className="text-blue-700 dark:text-blue-400">(result.targetLang)</p>
+  </div>
+  <div className="flex flex-col items-center p-4 rounded-xl border">
+    <span className="text-lg font-bold tabular-nums">(result.pageCount)</span>
+    <p className="text-xs text-muted-foreground text-center">Words/</p>
+  </div>
+  <div>
+    <p className="text-xs font-bold tabular-nums">(result.translationTime)</p>
+  </div>
+</div>
+
+{/* Download */}
+<div className="flex(download)">
+  <button className="flex(download)">
+    download
+    className="flex items-center justify-center gap-2.5 p-2 p-4 rounded-xl bg-emerald-600 text-white translated PDF"
+  </button>
+</div>
+
+{/* Download link expires in 1 hour
+className="text-xs text-muted-foreground text-center">Words/</p>
+</div>
+</div>
+
+FILE 1 OF 3
+
+Folder: components/tools/

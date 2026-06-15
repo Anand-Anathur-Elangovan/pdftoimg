@@ -1,0 +1,179 @@
+Last login: Sat Jun 13 15:05:54 on tty000
+ANATAN8CJ9HKQPGKAW ~ % cat /Users/ANATAN8/Desktop/project/pdfimgweb/docs/codebase/02-bac
+================================================================================
+FILE 1 OF 2
+================================================================================
+Folder: app/api/ai/multi-doc-synthesis/
+File: route.ts
+Path: app/api/ai/multi-doc-synthesis/route.ts
+Type: Backend API Route (POST)
+URL: /api/ai/multi-doc-synthesis
+================================================================================
+
+/**
+ * Multi-Doc Synthesis - AI Route
+ * Path: POST /api/ai/multi-doc-synthesis
+ *
+ * Body: multipart/form-data
+ *   files       : File[]        (2-5 PDFs, max 50 MB each)
+ *   task        : 'summarize' | 'compare' | 'key-points' | 'qa'
+ *   question    : string        (required when task = 'qa')
+ *
+ * Response: text/event-stream (SSE)
+ *   { type: 'progress', message: string }
+ *   { type: 'delta',    content: string }
+ *   { type: 'done' }
+ *   { type: 'error',    message: string }
+ *
+ * Credit cost: $0.10 per call.
+ */
+
+import { type NextRequest } from 'next/server'
+import { createClient, createAdminClient } from '0/lib/supabase/server'
+import { OpenAI, MODELS } from '0/lib/openai'
+import { consumeAICredit, creditErrorResponse } from '0/lib/ai/credits'
+import { rateLimitReq, rateLimitResponse } from '0/lib/rate-limit'
+
+// —— Route config ——————————————————————————————————————————————————————————
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+// —— Constants ————————————————————————————————————————————————————————————
+
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024    // 50 MB
+const MAX_CHARS_PER_DOC   = 8_000
+const MIN_FILES = 2
+const MAX_FILES = 5
+
+type SynthesisTask = 'summarize' | 'compare' | 'key-points' | 'qa'
+
+// —— Task prompts ——————————————————————————————————————————————————————————
+
+function buildTaskInstruction(task: SynthesisTask, question?: string): string {
+  switch (task) {
+    case 'summarize':
+      return 'Summarize each document individually, then provide an overall synthesis showing'
+    case 'compare':
+      return 'Compare these documents in detail. For each, cover: main topic, key arguments,'
+    case 'key-points':
+      return 'Extract and organize the most important points across all documents. Group rela'
+    case 'qa':
+      return 'Answer this question using evidence from all provided documents: ${question}\n\r'
+  }
+}
+
+/**
+ * Multi-Doc Synthesis — AI Route
+ * Path: POST /api/ai/multi-doc-synthesis
+ * Body: multipart/form-data
+ *   files    : File[]        (2-5 PDFs, max 50 MB each)
+ *   task     : 'summarize' | 'compare' | 'key-points' | 'qa'
+ *   question : string        (required when task = 'qa')
+ *
+ * Response: text/event-stream (SSE)
+ *   { type: 'progress', message: string }
+ *   { type: 'delta',    content: string }
+ *   { type: 'done' }
+ *   { type: 'error',    message: string }
+ *
+ * Credit cost: $0.10 per call.
+ */
+
+import { type NextRequest } from 'next/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { openai, MODELS } from '@/lib/openai'
+import { consumeAICredit, creditForResponse } from '@/lib/ai/credits'
+import { rateLimit, rateLimitResponse } from '@/lib/rate-limit'
+
+// —— Route config ——————————————————————————————————————————————————————————
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+// —— Constants —————————————————————————————————————————————————————————————
+
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  // 50 MB
+const MAX_CHARS_PER_DOC = 8_000
+const MIN_FILES = 2
+const MAX_FILES = 5
+
+type SynthesisTask = 'summarize' | 'compare' | 'key-points' | 'qa'
+
+// —— Task prompts ——————————————————————————————————————————————————————————
+
+function buildTaskInstruction(task: SynthesisTask, question?: string): string {
+  switch (task) {
+    case 'summarize':
+      return 'Summarize each document individually, then provide an overall synthesis showing how'
+    case 'compare':
+      return 'Compare these documents in detail. For each, cover: main topic, key arguments, uniqu'
+    case 'key-points':
+      return 'Extract and organize the most important points across all documents. Group related p'
+    case 'qa':
+      return 'Answer this question using evidence from all provided documents: ${question}\n\nCite'
+  }
+}
+
+Last login: Sat Jun 13 15:05:54 on ttys000
+ANATAN8:ANATAN8@% cd /Users/ANATAN8/Desktop/project/pdfimgweb/docs/codebase/02-backend-ai-
+===============================================================================
+FILE 1 OF 2
+===============================================================================
+Folder: app/api/ai/multi-doc-synthesis/
+File: route.ts
+Path: app/api/ai/multi-doc-synthesis/route.ts
+Type: Backend API Route (POST)
+URL: /api/ai/multi-doc-synthesis
+===============================================================================
+
+/**
+ * Multi-Doc Synthesis - AI Route
+ * Path: POST /api/ai/multi-doc-synthesis
+ *
+ * Body: multipart/form-data
+ *   - files : File[] (2-5 PDFs, max 50 MB each)
+ *   - task : 'summarize' | 'compare' | 'key-points' | 'qa'
+ *   - question : string (required when task = 'qa')
+ *
+ * Response: text/event-stream (SSE)
+ *   - { type: 'progress', message: string }
+ *   - { type: 'delta', content: string }
+ *   - { type: 'done' }
+ *   - { type: 'error', message: string }
+ *
+ * Credit cost: $0.10 per call.
+ */
+
+import { type NextRequest } from 'next/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { OPENAI_MODELS } from '@/lib/ai/openai'
+import { consumeAiCredit, creditForResponse } from '@/lib/ai/credits'
+import { rateLimit, rateLimitResponse } from '@/lib/rate-limit'
+
+// —— Route config ——————————————————————————————————————————————————————————
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+// —— Constants ——————————————————————————————————————————————————————————————
+
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024 // 50 MB
+const MAX_CHARS_PER_DOC = 8_000
+const MIN_FILES = 2
+const MAX_FILES = 5
+
+type SynthesisTask = 'summarize' | 'compare' | 'key-points' | 'qa'
+
+// —— Task prompts ——————————————————————————————————————————————————————————
+
+function buildTaskInstruction(task: SynthesisTask, question?: string): string {
+  switch (task) {
+    case 'summarize':
+      return 'Summarize each document individually, then provide an overall synthesis showing how
+    case 'compare':
+      return 'Compare these documents in detail. For each, cover: main topic, key arguments, unic
+    case 'key-points':
+      return 'Extract and organize the most important points across all documents. Group related
+    case 'qa':
+      return 'Answer this question using evidence from all provided documents: ${question}\n\nCit

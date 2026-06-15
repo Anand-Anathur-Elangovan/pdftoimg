@@ -1,0 +1,16 @@
+services:
+  stirling-pdf:
+    image: stirlingtools/stirling-pdf:latest
+    container_name: pdftoimg-stirling
+    ports:
+      - '8080:8080'
+    environment:
+      # Disable login for local dev; enable + STIRLING_API_KEY in production
+      DOCKER_ENABLE_SECURITY: 'false'
+      SYSTEM_DEFAULTLOCALE: en-US
+    volumes:
+      - stirling-config:/configs
+    restart: unless-stopped
+
+volumes:
+  stirling-config:

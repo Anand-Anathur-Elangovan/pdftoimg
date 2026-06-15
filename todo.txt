@@ -1,0 +1,69 @@
+Your to-do list
+
+=== Phase 1 — Stirling-PDF (PDF → Word / Excel / PowerPoint) ===
+
+WHY Stirling-PDF?
+- Your Next.js app runs on Vercel (serverless). It cannot run LibreOffice inside a serverless function.
+- PDF → DOCX/XLSX/PPTX needs LibreOffice + Tabula — heavy binaries (~500 MB Docker image).
+- Stirling-PDF is a free open-source API (MIT) that wraps LibreOffice for you.
+- Your app calls STIRLING_PDF_URL; Stirling does the conversion and returns the file.
+
+SHOULD YOU USE RAILWAY?  YES — recommended for Stirling.
+- Railway runs Docker containers 24/7 (perfect for Stirling-PDF).
+- Vercel hosts your website; Railway hosts Stirling as a private microservice.
+- Cost: roughly $5–10/month on Railway starter plan (512MB–1GB RAM; use 1GB+ for LibreOffice).
+
+Steps:
+[ ] 1. Install Docker Desktop (local dev) OR skip to Railway for production-only
+[ ] 2. LOCAL: docker compose -f docker-compose.stirling.yml up -d
+[ ] 3. LOCAL: open http://localhost:8080 — confirm Stirling UI loads
+[ ] 4. LOCAL: add to .env.local → STIRLING_PDF_URL=http://localhost:8080
+[ ] 5. RAILWAY (production):
+       - Create project at railway.app
+       - New Service → Deploy from Docker image: stirlingtools/stirling-pdf:latest
+       - Set port 8080, memory 1GB+
+       - Generate public URL OR use private networking
+       - Set DOCKER_ENABLE_SECURITY=true + STIRLING_API_KEY for production
+[ ] 6. Add to Vercel env:
+       STIRLING_PDF_URL=https://your-stirling.up.railway.app
+       STIRLING_API_KEY=your-key (if security enabled)
+[ ] 7. Restart npm run dev and test:
+       /tools/pdf/pdf-to-word → .docx download
+       /tools/pdf/pdf-to-excel → .xlsx download
+       /tools/pdf/pdf-to-pptx → .pptx download
+
+=== Phase 2 — Supabase & auth ===
+
+[ ] Create Supabase project
+[ ] Run supabase/migrations/001_initial.sql
+[ ] Add NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+[ ] Test login/signup and dashboard
+
+=== Phase 3 — Deploy Next.js (Vercel) ===
+
+[ ] Push to GitHub
+[ ] Import in Vercel + add all env vars
+[ ] Set NEXT_PUBLIC_APP_URL=https://yourdomain.com
+[ ] Connect Stripe webhook → /api/webhooks/stripe
+
+=== Phase 4 — Optional ===
+
+[ ] qpdf for unlock: winget install qpdf.qpdf, set QPDF_PATH if needed
+[ ] OPENAI_API_KEY for AI tools
+[ ] Stripe keys for credits/subscriptions
+[ ] Custom domain
+
+=== Phase 5 — Before launch ===
+
+[ ] Test merge, split, reorder PDF (upload preview + loaders now implemented)
+[ ] Test protect/unlock PDF
+[ ] Test PDF → Word/Excel/PPT via Stirling
+[ ] Rate limits / 50 MB file size OK for your traffic
+[ ] Privacy policy + AdSense (if monetizing with ads)
+
+=== Phase 6 — Known limits ===
+
+[ ] Word/PPT quality depends on LibreOffice (not Adobe-perfect)
+[ ] Excel only extracts detectable tables
+[ ] Scanned PDFs need OCR first
+[ ] Stirling: one heavy job at a time per instance — scale with more Railway instances if needed

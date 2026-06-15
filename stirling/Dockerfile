@@ -1,0 +1,6 @@
+FROM stirlingtools/stirling-pdf:latest
+
+ENV SYSTEM_DEFAULTLOCALE=en-US
+ENV DOCKER_ENABLE_SECURITY=false
+
+EXPOSE 8080
