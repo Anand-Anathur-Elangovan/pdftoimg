@@ -67,10 +67,20 @@ You need **two deployments** for full functionality:
 
 ### Common mistake (fixed in docs)
 
-`STIRLING_PDF_URL` must **not** point at your Next.js URL.  
-If it does, PDF → Word/Excel/PPT returns 404 because Next.js is not Stirling.
+`STIRLING_PDF_URL` must **not** point at your Next.js URL.
 
-**Correct check:** open `STIRLING_PDF_URL` in a browser → you should see **Stirling-PDF UI**, not the PDF AI homepage.
+**Format:**
+
+```env
+STIRLING_PDF_URL=https://your-stirling-service.up.railway.app
+```
+
+- Use `https://`
+- No trailing slash
+- Must be the **Stirling-only** Railway service (root dir `stirling`), not the app service
+
+**Correct check:** open `STIRLING_PDF_URL` in a browser → Stirling-PDF UI, **not** the PDF AI homepage.  
+Or: `curl https://YOUR-URL/actuator/health` → `200` and `{"status":"UP"}`.
 
 ---
 
