@@ -1,5 +1,5 @@
-import { InlineLoader } from '@/components/shared/tool-processing-overlay'
+import { ToolPageSkeleton } from '@/components/shared/tool-page-skeleton'
 
-export default function ToolLoading() {
-  return <InlineLoader label="Loading tool…" />
+export default function ToolSlugLoading() {
+  return <ToolPageSkeleton compact />
 }

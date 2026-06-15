@@ -9,7 +9,14 @@ interface PageProps {
   params: Promise<{ category: string; slug: string }>
 }
 
+/** Allow on-demand routes in dev; all 61 paths still pre-rendered at production build */
+export const dynamicParams = true
+
 export async function generateStaticParams() {
+  // Dev: skip pre-generating 61 pages at once (Jest workers OOM on Windows)
+  if (process.env.NODE_ENV === 'development') {
+    return []
+  }
   const { TOOLS } = await import('@/lib/tools/registry')
   return TOOLS.map((t) => ({ category: t.category, slug: t.slug }))
 }

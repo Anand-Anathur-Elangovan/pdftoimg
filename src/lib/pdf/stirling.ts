@@ -65,6 +65,11 @@ export async function convertPdfViaStirling(
 
   if (!res.ok) {
     const detail = (await res.text().catch(() => '')).slice(0, 300)
+    if (res.status === 404) {
+      throw new Error(
+        'Stirling-PDF API not found at STIRLING_PDF_URL. Deploy a separate Stirling service (stirling/ folder on Railway) — not the Next.js app URL. See PROJECT.md.',
+      )
+    }
     throw new Error(detail || 'Stirling-PDF conversion failed (' + res.status + ')')
   }
 

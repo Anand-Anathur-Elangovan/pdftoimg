@@ -7,6 +7,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   eslint: { ignoreDuringBuilds: true },
+  experimental: {
+    staticGenerationMaxConcurrency: 2,
+  },
   // Reduces dev memory spikes on Windows (PackFileCacheStrategy OOM)
   webpack: (config, { dev }) => {
     if (dev) {

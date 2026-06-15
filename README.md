@@ -23,6 +23,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000)
 
+**Continuing on another machine?** Read **[PROJECT.md](./PROJECT.md)** for full handoff, architecture, and todo checklist.
+
 ## Supabase setup
 
 1. Create a Supabase project
